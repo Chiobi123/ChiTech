@@ -229,6 +229,44 @@ function initials(name){
   return (name||'U').split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 }
 
+/* ============================================================
+   THEME TOGGLE — light/dark mode switch. Persists in localStorage.
+   Toggling adds/removes data-theme="light" on <html> and a
+   .light class on <body> for gradual transition animation.
+   ============================================================ */
+function toggleTheme(){
+  const html = document.documentElement;
+  const body = document.body;
+  const current = html.getAttribute('data-theme');
+  const next = current === 'light' ? null : 'light';
+  html.setAttribute('data-theme', next);
+  body.classList.toggle('light', next === 'light');
+  localStorage.setItem('chiitech-theme', next);
+  // update button icons
+  const sun = document.getElementById('theme-icon-sun');
+  const moon = document.getElementById('theme-icon-moon');
+  if(sun && moon){
+    sun.style.display = next === 'light' ? 'none' : 'inline-block';
+    moon.style.display = next === 'light' ? 'inline-block' : 'none';
+  }
+}
+// restore saved preference on page load
+(function(){
+  const saved = localStorage.getItem('chiitech-theme');
+  const html = document.documentElement;
+  if(saved === 'light'){
+    html.setAttribute('data-theme', 'light');
+    document.body.classList.add('light');
+    // update button icons
+    const sun = document.getElementById('theme-icon-sun');
+    const moon = document.getElementById('theme-icon-moon');
+    if(sun && moon){
+      sun.style.display = 'inline-block';
+      moon.style.display = 'none';
+    }
+  }
+})();
+
 async function bootApp(opts){
   navStack = [];
   currentSection = null;

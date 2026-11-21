@@ -789,7 +789,7 @@ tbody tr:hover{background:var(--surface-2);}
 }
 .chip-opt{padding:6px 12px;font-size:11.5px;border-radius:7px;color:var(--muted);cursor:pointer;}
 .chip-opt.active{background:var(--neon-deep);color:#FFFFFF;font-weight:700;}
-.chart-canvas-wrap{height:220px;position:relative;}
+.chart-canvas-wrap{height:clamp(180px, 22vw, 280px);position:relative;}
 .chart-canvas-wrap--auto{height:auto !important;display:block;}
 .chi-canvas-box{position:relative;width:100%;}
 
@@ -1768,6 +1768,21 @@ body::after{
   z-index:1;
   background:transparent!important;
 }
+html[data-theme="light"]{
+  --bg:#fafafa;
+  --surface:#f5f5f4;
+  --surface-2:#e7e5e4;
+  --surface-3:#d4d2d1;
+  --border:#5f5d5c;
+  --text:#111111;
+  --muted:#6b6b6b;
+  --danger:#d12b2b;
+  --warn:#b57e00;
+  --neon:#0066cc;
+  --neon-deep:#0052a5;
+}
+body.light{animation:themeIn .3s ease both;}
+@keyframes themeIn{from{opacity:0}to{opacity:1}}
 .app-shell,.main,.main-inner,.section{background-color:transparent;}
 /* Glass/jelly treatment is intentionally restrained to preserve legibility. */
 .sidebar,.mobile-topbar,.mobile-nav,.auth-hero,.login-card,
