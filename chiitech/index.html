@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261121a">
+<link rel="stylesheet" href="css/style.css?v=20261128a">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -68,7 +68,10 @@
   <aside class="auth-hero">
     <div class="auth-hero-inner">
       <div class="auth-brand">CHIITECH</div>
-      <div class="auth-flow" aria-hidden="true">
+      <div class="theme-toggle" role="button" aria-label="Toggle light/dark mode" onclick="toggleTheme()" title="Toggle light/dark mode">
+        <span class="ti" id="theme-icon-sun" style="display:none;">\2600</span>
+        <span class="ti" id="theme-icon-moon">\127756</span>
+      </div>
         <svg viewBox="0 0 300 140" fill="none">
           <defs>
             <linearGradient id="flowStroke" x1="0" y1="140" x2="300" y2="0" gradientUnits="userSpaceOnUse">
@@ -1463,12 +1466,12 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261121a"></script>
-<script defer src="js/data.js?v=20261121a"></script>
-<script defer src="js/auth.js?v=20261121a"></script>
-<script defer src="js/imports.js?v=20261121a"></script>
-<script defer src="js/charts.js?v=20261121a"></script>
-<script defer src="js/health-gauge.js?v=20261121a"></script>
-<script defer src="js/app.js?v=20261121a"></script>
+<script defer src="js/supabase-config.js?v=20261128a"></script>
+<script defer src="js/data.js?v=20261128a"></script>
+<script defer src="js/auth.js?v=20261128a"></script>
+<script defer src="js/imports.js?v=20261128a"></script>
+<script defer src="js/charts.js?v=20261128a"></script>
+<script defer src="js/health-gauge.js?v=20261128a"></script>
+<script defer src="js/app.js?v=20261128a"></script>
 </body>
 </html>
