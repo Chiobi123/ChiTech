@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261223a">
+<link rel="stylesheet" href="css/style.css?v=20261223b">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -68,10 +68,10 @@
   <aside class="auth-hero">
     <div class="auth-hero-inner">
       <div class="auth-brand">CHIITECH</div>
-      <div class="theme-toggle" role="button" aria-label="Toggle light/dark mode" onclick="toggleTheme()" title="Toggle light/dark mode">
-        <span class="ti" id="theme-icon-sun" style="display:none;">️⃰</span>
-        <span class="ti" id="theme-icon-moon">☎</span>
-      </div>
+      <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
+        <span class="theme-icon theme-icon-sun" aria-hidden="true">&#9728;</span>
+        <span class="theme-icon theme-icon-moon" aria-hidden="true">&#9790;</span>
+      </button>
       <div class="auth-flow" aria-hidden="true">
         <svg viewBox="0 0 300 140" fill="none">
           <defs>
@@ -445,6 +445,10 @@
   <div class="mobile-topbar">
     <div class="hamburger" onclick="toggleMobileMenu()" role="button" tabindex="0" aria-label="Open navigation menu" onkeydown="if(event.key==='Enter'||event.key===' '){toggleMobileMenu()}"><i class="ti ti-menu-2" aria-hidden="true"></i></div>
     <div class="brand brand-hover"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
+    <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
+      <span class="theme-icon theme-icon-sun" aria-hidden="true">&#9728;</span>
+      <span class="theme-icon theme-icon-moon" aria-hidden="true">&#9790;</span>
+    </button>
   </div>
   <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleMobileMenu(false)"></div>
 
@@ -469,6 +473,10 @@
     <div class="nav-link" data-nav="auditor" data-target="auditor"><span class="nav-icon"><i class="ti ti-shield-lock"></i></span>Auditor Command Center</div>
 
     <div class="sidebar-foot">
+      <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
+        <span class="theme-icon theme-icon-sun" aria-hidden="true">&#9728;</span>
+        <span class="theme-icon theme-icon-moon" aria-hidden="true">&#9790;</span>
+      </button>
       <span id="sidebar-plan">—</span><br>
       <a href="#" onclick="logout();return false;">Sign out</a>
       <span id="delete-account-link">&nbsp;&#8226;&nbsp;<a href="#" onclick="deleteMyAccount();return false;" style="color:var(--danger);">Delete account</a></span>
@@ -1467,12 +1475,12 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261223a"></script>
-<script defer src="js/data.js?v=20261223a"></script>
-<script defer src="js/auth.js?v=20261223a"></script>
-<script defer src="js/imports.js?v=20261223a"></script>
-<script defer src="js/charts.js?v=20261223a"></script>
-<script defer src="js/health-gauge.js?v=20261223a"></script>
-<script defer src="js/app.js?v=20261223a"></script>
+<script defer src="js/supabase-config.js?v=20261223b"></script>
+<script defer src="js/data.js?v=20261223b"></script>
+<script defer src="js/auth.js?v=20261223b"></script>
+<script defer src="js/imports.js?v=20261223b"></script>
+<script defer src="js/charts.js?v=20261223b"></script>
+<script defer src="js/health-gauge.js?v=20261223b"></script>
+<script defer src="js/app.js?v=20261223b"></script>
 </body>
 </html>

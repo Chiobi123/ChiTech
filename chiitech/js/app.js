@@ -236,34 +236,18 @@ function initials(name){
    ============================================================ */
 function toggleTheme(){
   const html = document.documentElement;
-  const body = document.body;
-  const current = html.getAttribute('data-theme');
-  const next = current === 'light' ? null : 'light';
-  html.setAttribute('data-theme', next);
-  body.classList.toggle('light', next === 'light');
-  localStorage.setItem('chiitech-theme', next);
-  // update button icons
-  const sun = document.getElementById('theme-icon-sun');
-  const moon = document.getElementById('theme-icon-moon');
-  if(sun && moon){
-    sun.style.display = next === 'light' ? 'none' : 'inline-block';
-    moon.style.display = next === 'light' ? 'inline-block' : 'none';
-  }
+  const next = html.getAttribute('data-theme') === 'light' ? null : 'light';
+  if(next) html.setAttribute('data-theme', next);
+  else html.removeAttribute('data-theme');
+  document.body.classList.toggle('light', next === 'light');
+  localStorage.setItem('chiitech-theme', next || 'dark');
 }
 // restore saved preference on page load
 (function(){
-  const saved = localStorage.getItem('chiitech-theme');
-  const html = document.documentElement;
-  if(saved === 'light'){
-    html.setAttribute('data-theme', 'light');
+  // older builds could store the string "null"; treat anything but light as dark
+  if(localStorage.getItem('chiitech-theme') === 'light'){
+    document.documentElement.setAttribute('data-theme', 'light');
     document.body.classList.add('light');
-    // update button icons
-    const sun = document.getElementById('theme-icon-sun');
-    const moon = document.getElementById('theme-icon-moon');
-    if(sun && moon){
-      sun.style.display = 'inline-block';
-      moon.style.display = 'none';
-    }
   }
 })();
 

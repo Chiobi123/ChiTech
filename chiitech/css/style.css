@@ -1849,3 +1849,53 @@ body.light{animation:themeIn .3s ease both;}
 @media(prefers-reduced-motion:reduce){
   body::before{transform:none;}
 }
+
+/* ============================================================
+   THEME TOGGLE + GREEN LIGHT MODE
+   Toggle lives on login, sidebar (desktop) and mobile topbar.
+   Icons are CSS-driven from html[data-theme="light"].
+   ============================================================ */
+.theme-toggle{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:38px;height:38px;padding:0;flex:0 0 auto;
+  border-radius:50%;border:1px solid rgba(112,231,190,.28);
+  background:rgba(13,22,17,.78);color:#62E3B9;
+  font-family:inherit;font-size:17px;line-height:1;cursor:pointer;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  transition:transform .15s ease,border-color .15s ease,background .15s ease;
+}
+.theme-toggle:hover{transform:translateY(-1px);border-color:#20C997;background:rgba(20,35,27,.9);}
+.theme-toggle:focus-visible{outline:2px solid #62E3B9;outline-offset:2px;}
+.theme-toggle .theme-icon{display:inline-block;font-size:16px;line-height:1;}
+.theme-toggle .theme-icon-moon{display:none;}
+html[data-theme="light"] .theme-toggle .theme-icon-sun{display:none;}
+html[data-theme="light"] .theme-toggle .theme-icon-moon{display:inline-block;}
+#login-screen .theme-toggle{position:fixed;top:18px;right:22px;z-index:95;}
+.mobile-topbar .theme-toggle{margin-left:auto;width:38px;height:38px;}
+.sidebar-foot .theme-toggle{margin-bottom:10px;}
+@media(max-width:900px){
+  #login-screen .theme-toggle{top:12px;right:14px;}
+}
+
+/* Light mode keeps ChiiTech's green identity instead of turning surfaces white. */
+html[data-theme="light"]{
+  --bg:#04170d;
+  --surface:#0a2a19;
+  --surface-2:#0f3a22;
+  --surface-3:#174d2f;
+  --border:#2d6b4b;
+  --text:#eafff3;
+  --muted:#a7d6be;
+  --danger:#ff9a9a;
+  --warn:#f0c56b;
+  --neon:#3ee6a8;
+  --neon-deep:#17b87f;
+}
+html[data-theme="light"] body{background:#04170d!important;}
+html[data-theme="light"] body::before{opacity:.20;}
+html[data-theme="light"] body::after{
+  background:linear-gradient(180deg,rgba(3,28,15,.42),rgba(3,30,17,.58));
+}
+html[data-theme="light"] .auth-pillars li{background:rgba(10,42,25,.72);border-color:rgba(112,231,190,.22);}
+html[data-theme="light"] .auth-pillars b{color:#eafff3;}
+html[data-theme="light"] .auth-pillars span{color:#a7d6be;}
