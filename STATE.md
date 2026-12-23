@@ -10,8 +10,8 @@ answer to "how far along is this?".
 | GitHub | `github.com/Chiobi123/ChiTech` |
 | Frontend host | Cloudflare Pages project `chiitech` (deploy dir `chiitech/`) |
 | Supabase project | `qmypqghktxlscibgxgxo` (live, existing — never reset) |
-| Last frontend asset version | `20261117a` (priority 1–7 work in feature branch; production verification pending) |
-| Live site | `https://chiitech.pages.dev` — verified in sync with local on 2026-10-23 |
+| Last frontend asset version | `20261223d` (production verified 2026-12-23) |
+| Live site | `https://chiitech.pages.dev` — verified in sync with local on 2026-12-23 |
 | Local migrations | 43 files (`01` → `42_deep_import_analysis`, plus the recovered live `22_restore_auditor_access`) |
 | Live DB migration count | **44** (verified 2026-11-16; includes dashboard Realtime and alert-retirement migrations) |
 | Git remote | in sync with `origin/main` |
@@ -299,3 +299,11 @@ Branch: `feature/priority-1-to-7-brand-auth-legal-mobile`.
 - Docs aligned: stale GLM/Groq primary-model references removed from `AI_ANALYSIS_SPEC.md`, `CLOUDFLARE_AI_SETUP.md`, `CHIITECH_AI_HANDOFF.md`, `PRD.md` and `README.md`; `AI_ARCHITECTURE.md` remains the single current architecture document.
 - Obsolete Supabase Edge Function secrets removed after confirming the only deployed function (`ai-assist`, HTTP 410 stub) reads none of them: `GROQ_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_MAX_PER_DAY`. Platform-managed `SUPABASE_*` secrets untouched. The retired function itself is kept as the deployed guard.
 - Still open: (1) `reserve_ai_quota` debits before inference and has no refund path, so a failed or empty model response still consumes quota — needs a new SECURITY DEFINER refund RPC applied in the SQL Editor with owner approval; (2) authenticated end-to-end isolation tests (account/workspace/role, `history_scope` mismatch, quota enforcement) need an authorized test account — a manual test script was supplied in the final report; (3) the Cloudflare API token pasted in chat for direct model tests should be revoked by its owner.
+
+## 2026-12-23 — production asset fix, frontend hardening, external backgrounds
+
+- Root cause of missing production `/assets/*.png`: the Cloudflare Pages Git build config for project `chiitech` had `root_dir: chiitech`, `destination_dir: dist`, but its `build_command` copied only HTML/files/css/js into `dist/` and omitted `assets`. Updated the project build command via the Cloudflare API to also copy `assets`; production Git builds now serve PNGs with `Content-Type: image/png`.
+- Frontend hardening commit `21e630c`: `escapeHtml()` now escapes `& < > " '`; invitation Copy/Link buttons use `data-*` attributes instead of inline JS string interpolation; invoice numbers, SOP frequency and audit hashes are escaped in rendered HTML and HTML audit exports; AI import review output is guarded against malformed fields and escaped; CSV exports quote fields and neutralize spreadsheet formula prefixes (`= + - @`); fixed double `₦` in dashboard receivables/activity; login throttle JSON parsing is guarded.
+- External backgrounds commit `ef343b6`: extracted the embedded dark artwork to `chiitech/assets/chiitech-finance-bg-dark.png`; `style.css` now references `../assets/chiitech-finance-bg-dark.png` (dark) and `../assets/chiitech-finance-bg.png` (light), dropping CSS from ~6.5 MB to ~88 KB.
+- Verified on production deployment `6fcfc544` (source `ef343b6`): asset version `20261223d`, both background PNG URLs return `image/png` at original byte sizes, CSS serves 86,241 bytes with the new asset URLs, `npm run doctor` passes 9/11 (only optional k6 and Supabase auth token warnings).
+- Remaining drift: local Supabase migrations still outnumber live recorded migrations; no database changes or resets were performed in this pass.
