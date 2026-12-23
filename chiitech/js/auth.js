@@ -39,21 +39,29 @@
 const LOGIN_ATTEMPT_LIMIT = 5;
 const LOGIN_LOCKOUT_MS = 30000;
 function loginAttemptsKey(email){ return 'chiitech_attempts_'+email; }
+function readLoginThrottle(email){
+  try {
+    const raw = sessionStorage.getItem(loginAttemptsKey(email));
+    if(!raw) return {count:0, last:0};
+    const data = JSON.parse(raw);
+    const count = Number(data && data.count);
+    const last = Number(data && data.last);
+    if(!Number.isFinite(count) || !Number.isFinite(last)) return {count:0, last:0};
+    return {count, last};
+  } catch(e){ return {count:0, last:0}; }
+}
 function checkLoginThrottle(email){
-  const raw = sessionStorage.getItem(loginAttemptsKey(email));
-  if(!raw) return {blocked:false};
-  const data = JSON.parse(raw);
+  const data = readLoginThrottle(email);
   if(data.count>=LOGIN_ATTEMPT_LIMIT && Date.now()-data.last<LOGIN_LOCKOUT_MS){
     return {blocked:true, waitSec: Math.ceil((LOGIN_LOCKOUT_MS-(Date.now()-data.last))/1000)};
   }
   return {blocked:false};
 }
 function recordLoginFailure(email){
-  const raw = sessionStorage.getItem(loginAttemptsKey(email));
-  const data = raw ? JSON.parse(raw) : {count:0, last:0};
+  const data = readLoginThrottle(email);
   data.count = (Date.now()-data.last>LOGIN_LOCKOUT_MS) ? 1 : data.count+1;
   data.last = Date.now();
-  sessionStorage.setItem(loginAttemptsKey(email), JSON.stringify(data));
+  try { sessionStorage.setItem(loginAttemptsKey(email), JSON.stringify(data)); } catch(e){}
 }
 function clearLoginThrottle(email){ sessionStorage.removeItem(loginAttemptsKey(email)); }
 

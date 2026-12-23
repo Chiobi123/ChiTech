@@ -366,6 +366,7 @@ function chiBarLineCombo(canvasId, {labels, bar, line}){
 }
 
 /* ---------------- shared legend, drawn as HTML under the canvas ---------------- */
+function chiEsc(v){ return String(v===undefined||v===null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function chiDrawLegend(canvas, series){
   const box = canvas.__chiBox || canvas.parentElement;
   const wrap = box.parentElement; // the auto-height outer .chart-canvas-wrap
@@ -376,7 +377,10 @@ function chiDrawLegend(canvas, series){
     legend.className = 'chi-legend';
     wrap.appendChild(legend); // sibling AFTER the fixed-height box, not inside it
   }
-  legend.innerHTML = series.map(s=>`<span class="chi-legend-item"><i style="background:${s.color}"></i>${s.label}</span>`).join('');
+  legend.innerHTML = series.map(s=>{
+    const color = /^[#(),.%\sa-zA-Z0-9-]+$/.test(String(s.color||'')) ? s.color : CHIITECH_CHART_COLORS.neon;
+    return `<span class="chi-legend-item"><i style="background:${chiEsc(color)}"></i>${chiEsc(s.label)}</span>`;
+  }).join('');
 }
 
 /* ---------------- CSS isometric "3D style" bars (no canvas needed) ---------------- */
@@ -392,7 +396,7 @@ function renderIsoBars(containerId, labels, values){
         <div class="iso-side"></div>
         <div class="iso-front"></div>
       </div>
-      <div class="iso-label">${labels[i]}</div>
+      <div class="iso-label">${chiEsc(labels[i])}</div>
     </div>`;
   }).join('') + `</div>`;
 }

@@ -194,9 +194,9 @@ window.addEventListener('DOMContentLoaded', async () => {
  *  user-entered data runs it through this first — that's the app's main
  *  defence against stored XSS, since everything here renders client-side. */
 function escapeHtml(str){
-  const div = document.createElement('div');
-  div.textContent = str===undefined || str===null ? '' : String(str);
-  return div.innerHTML;
+  return String(str===undefined || str===null ? '' : str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 /** Animates a headline stat counting up (or down) to its new value
@@ -884,7 +884,7 @@ function renderSales(){
   const rows = [...state.sales].reverse().slice(0,25);
   tbody.innerHTML = rows.map(s=>{ const rc = receiptsFor('sale', s.id).length;
     return `<tr>
-    <td>${s.invoiceNo||'—'}</td>
+    <td>${escapeHtml(s.invoiceNo||'—')}</td>
     <td>${new Date(s.time).toLocaleString('en-NG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})}</td>
     <td>${escapeHtml(s.itemsSummary||s.productName)}</td>
     <td>${fmtN(s.cost)}</td>
@@ -1052,7 +1052,7 @@ function renderDashboard(){
   const flags=state.expenses.filter(e=>e.flag).length;
   const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
   setText('d-attention-lowstock',lowStock);setText('d-attention-flags',flags);
-  setText('d-attention-receivables','₦'+fmtN(receivables));setText('d-attention-overdue',overdue);
+  setText('d-attention-receivables',fmtN(receivables));setText('d-attention-overdue',overdue);
   renderRecentDashboardActivity();
   renderPulse();
 }
@@ -1068,7 +1068,7 @@ function renderRecentDashboardActivity(){
   items.sort((a,b)=>(b.time||0)-(a.time||0));
   el.innerHTML=items.slice(0,7).map(item=>{
     const date=item.time?new Date(item.time).toLocaleString('en-NG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
-    return '<div class="activity-item"><span class="activity-icon"><i class="ti '+item.icon+'"></i></span><span class="activity-copy"><b>'+escapeHtml(item.type)+' · '+escapeHtml(item.detail)+'</b><small>'+escapeHtml(date)+'</small></span><strong class="'+(item.type==='Expense'?'activity-negative':'')+'">'+(item.type==='Expense'?'−':'+')+'₦'+fmtN(item.amount)+'</strong></div>';
+    return '<div class="activity-item"><span class="activity-icon"><i class="ti '+item.icon+'"></i></span><span class="activity-copy"><b>'+escapeHtml(item.type)+' · '+escapeHtml(item.detail)+'</b><small>'+escapeHtml(date)+'</small></span><strong class="'+(item.type==='Expense'?'activity-negative':'')+'">'+(item.type==='Expense'?'−':'+')+fmtN(item.amount)+'</strong></div>';
   }).join('')||'<div class="empty-state">No business activity has been recorded yet.</div>';
 }
 
@@ -1224,7 +1224,7 @@ function renderTax(){
   document.getElementById('t-net').textContent = fmtN(vatTotal-whtTotal);
 
   document.getElementById('tax-sales-table').innerHTML = [...state.sales].reverse().slice(0,15).map(s=>`
-    <tr><td>${s.invoiceNo||'—'}</td><td>${new Date(s.time).toLocaleDateString('en-NG')}</td>
+    <tr><td>${escapeHtml(s.invoiceNo||'—')}</td><td>${new Date(s.time).toLocaleDateString('en-NG')}</td>
     <td>${fmtN(s.total)}</td><td>${fmtN(s.vat||0)}</td></tr>
   `).join('') || `<tr><td colspan="4" class="text-muted">No sales yet.</td></tr>`;
 
@@ -1234,11 +1234,19 @@ function renderTax(){
   `).join('') || `<tr><td colspan="4" class="text-muted">No expenses above the WHT threshold yet.</td></tr>`;
 }
 
+/** Quotes CSV fields and neutralizes spreadsheet formula injection
+ *  (=, +, -, @, tab, CR at the start of a cell can execute in Excel/Sheets). */
+function csvCell(v){
+  let s = String(v===undefined || v===null ? '' : v);
+  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g,'""') + '"';
+}
+
 function exportTaxSummary(){
   let csv = 'Type,Reference,Date,Amount,Tax\n';
-  state.sales.forEach(s=>{ csv += `VAT,${s.invoiceNo},${new Date(s.time).toISOString()},${s.total},${s.vat||0}\n`; });
+  state.sales.forEach(s=>{ csv += ['VAT',s.invoiceNo,new Date(s.time).toISOString(),s.total,s.vat||0].map(csvCell).join(',')+'\n'; });
   state.expenses.filter(e=>e.amount>=state.taxSettings.whtThreshold).forEach(e=>{
-    csv += `WHT,${e.category},${new Date(e.time).toISOString()},${e.amount},${(e.amount*state.taxSettings.whtRate/100).toFixed(2)}\n`;
+    csv += ['WHT',e.category,new Date(e.time).toISOString(),e.amount,(e.amount*state.taxSettings.whtRate/100).toFixed(2)].map(csvCell).join(',')+'\n';
   });
   downloadFile('chiitech-tax-summary.csv', csv, 'text/csv');
   addAuditLog('tax.export', 'Tax summary exported');
@@ -1373,7 +1381,7 @@ function renderSOPs(listId, coverageId, readOnly){
       </div>
       <div class="text-muted" style="font-size:12.5px;margin:4px 0;">${escapeHtml(s.description)}</div>
       <div class="text-muted" style="font-size:11px;">
-        Responsible: ${escapeHtml(s.responsible)} • Reviewed ${s.frequency.toLowerCase()} •
+        Responsible: ${escapeHtml(s.responsible)} • Reviewed ${escapeHtml(s.frequency).toLowerCase()} •
         Last reviewed ${new Date(s.lastReviewed).toLocaleDateString('en-NG')}
       </div>
       ${readOnly ? '' : `<div style="margin-top:8px;">
@@ -1526,7 +1534,7 @@ function renderAuditLogRows(targetId, limit){
     <div class="log-item">
       <div style="flex:1;">
         <div>${escapeHtml(l.details)} <span class="text-muted">— ${escapeHtml(l.user)}</span></div>
-        <div class="log-hash">hash ${l.hash} &larr; ${l.prevHash}</div>
+        <div class="log-hash">hash ${escapeHtml(l.hash)} &larr; ${escapeHtml(l.prevHash)}</div>
       </div>
       <div class="log-time">${new Date(l.time).toLocaleString('en-NG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})}</div>
     </div>
@@ -1640,7 +1648,7 @@ function exportAuditReport(format){
     downloadFile('chiitech-audit-package.json', JSON.stringify(pkg,null,2), 'application/json');
   } else if(format==='csv'){
     let csv = 'Type,Detail,User,Time,Hash,PrevHash\n';
-    state.auditLog.forEach(l=>{ csv += `${l.action},"${l.details.replace(/"/g,'""')}",${l.user},${new Date(l.time).toISOString()},${l.hash},${l.prevHash}\n`; });
+    state.auditLog.forEach(l=>{ csv += [l.action,l.details,l.user,new Date(l.time).toISOString(),l.hash,l.prevHash].map(csvCell).join(',')+'\n'; });
     downloadFile('chiitech-audit-log.csv', csv, 'text/csv');
   } else if(format==='html'){
     const score = computeHealthScore();
@@ -1655,7 +1663,7 @@ function exportAuditReport(format){
       <p><b>Audit confidence:</b> ${score}% &nbsp; <b>Opinion:</b> ${opinion.label}</p>
       <h3>Activity log</h3>
       <table><tr><th>Time</th><th>Action</th><th>Detail</th><th>User</th><th>Hash</th></tr>
-      ${state.auditLog.map(l=>`<tr><td>${new Date(l.time).toLocaleString()}</td><td>${escapeHtml(l.action)}</td><td>${escapeHtml(l.details)}</td><td>${escapeHtml(l.user)}</td><td>${l.hash}</td></tr>`).join('')}
+      ${state.auditLog.map(l=>`<tr><td>${new Date(l.time).toLocaleString()}</td><td>${escapeHtml(l.action)}</td><td>${escapeHtml(l.details)}</td><td>${escapeHtml(l.user)}</td><td>${escapeHtml(l.hash)}</td></tr>`).join('')}
       </table>
       </body></html>`);
     win.document.close();
@@ -1963,7 +1971,7 @@ async function loadInvitations(){
   if(error){ el.innerHTML = `<tr><td colspan="5" class="text-muted">Could not load invitations.</td></tr>`; return; }
   el.innerHTML = (data||[]).map(inv=>`<tr>
     <td>${escapeHtml(inv.email)}</td>
-    <td>${inv.status==='pending' ? `<code>${escapeHtml(inv.token)}</code> <button class="btn btn-sm" onclick="copyCode('${escapeHtml(inv.token)}')" title="Copy exact token">Copy</button> <button class="btn btn-sm btn-primary" onclick="copyInviteLink('${escapeHtml(inv.token)}')" title="Copy a one-tap link instead of typing" style="margin-left:4px;">Link</button>` : escapeHtml(inv.status)}${inv.status==='pending' && new Date(inv.expires_at) < new Date() ? ' (expired)' : ''}</td>
+    <td>${inv.status==='pending' ? `<code>${escapeHtml(inv.token)}</code> <button class="btn btn-sm" data-copy="${escapeHtml(inv.token)}" onclick="copyCode(this.dataset.copy)" title="Copy exact token">Copy</button> <button class="btn btn-sm btn-primary" data-link="${escapeHtml(inv.token)}" onclick="copyInviteLink(this.dataset.link)" title="Copy a one-tap link instead of typing" style="margin-left:4px;">Link</button>` : escapeHtml(inv.status)}${inv.status==='pending' && new Date(inv.expires_at) < new Date() ? ' (expired)' : ''}</td>
     <td>${new Date(inv.expires_at).toLocaleDateString('en-NG')}</td>
     <td>${inv.status==='pending' ? `<button class="btn btn-sm" onclick="resendInvitation('${inv.id}')">Resend</button> <button class="btn btn-sm" onclick="revokeInvitation('${inv.id}')" style="margin-left:4px;">Revoke</button>` : ''}</td>
   </tr>`).join('') || `<tr><td colspan="4" class="text-muted">No invitations yet.</td></tr>`;
@@ -2054,7 +2062,7 @@ async function loadAuditorInvites(){
   if(error){ el.innerHTML = `<tr><td colspan="4" class="text-muted">Could not load invitations.</td></tr>`; return; }
   el.innerHTML = (data||[]).map(inv=>`<tr>
     <td>${escapeHtml(inv.email)}</td>
-    <td>${inv.status==='pending' ? `<code>${escapeHtml(inv.token)}</code> <button class="btn btn-sm" onclick="copyCode('${escapeHtml(inv.token)}')" title="Copy exact token">Copy</button> <button class="btn btn-sm btn-primary" onclick="copyInviteLink('${escapeHtml(inv.token)}')" title="Copy a one-tap link instead of typing" style="margin-left:4px;">Link</button>` : escapeHtml(inv.status)}${inv.status==='pending' && new Date(inv.expires_at) < new Date() ? ' (expired)' : ''}</td>
+    <td>${inv.status==='pending' ? `<code>${escapeHtml(inv.token)}</code> <button class="btn btn-sm" data-copy="${escapeHtml(inv.token)}" onclick="copyCode(this.dataset.copy)" title="Copy exact token">Copy</button> <button class="btn btn-sm btn-primary" data-link="${escapeHtml(inv.token)}" onclick="copyInviteLink(this.dataset.link)" title="Copy a one-tap link instead of typing" style="margin-left:4px;">Link</button>` : escapeHtml(inv.status)}${inv.status==='pending' && new Date(inv.expires_at) < new Date() ? ' (expired)' : ''}</td>
     <td>${new Date(inv.expires_at).toLocaleDateString('en-NG')}</td>
     <td>${inv.status==='pending' ? `<button class="btn btn-sm" onclick="revokeAuditorInvite('${inv.id}')">Revoke</button>` : ''}</td>
   </tr>`).join('') || `<tr><td colspan="4" class="text-muted">No auditor invitations yet.</td></tr>`;

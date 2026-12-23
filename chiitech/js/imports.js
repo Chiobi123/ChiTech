@@ -207,7 +207,7 @@ async function prepareImport(){
     status.textContent=`Read ${rows.length} record${rows.length===1?'':'s'} • mapped ${mappedCount}/${expectedCount} fields${ignored.length?` • ignored: ${ignored.slice(0,6).join(', ')}${ignored.length>6?'…':''}`:' — all columns recognised'}.`;
     const {data:batch,error:bErr}=await sb.from('import_batches').insert({company_id:session.companyId,file_name:file?file.name:'pasted-text',source_type:parsed.type,row_count:rows.length,columns:headers,created_by:(await sb.auth.getUser()).data.user?.id}).select().single();
     if(bErr) throw bErr;
-    const draftBase={batchId:batch.id,fileName:file.name,type,rows,mapping};
+    const draftBase={batchId:batch.id,fileName:file?file.name:'pasted-text',type,rows,mapping};
     for(let i=0;i<rows.length;i+=250){
       const chunk=rows.slice(i,i+250).map((r,j)=>{
         const nr=normalizedRow(r,draftBase);
@@ -272,41 +272,57 @@ async function explainImportWithAI(){
 
 /** Render structured AI findings (anomalies, patterns, cross-references, recommendations). */
 function renderStructuredAIReview(box, structured){
+  structured = structured && typeof structured === 'object' ? structured : {};
   const sections = [];
+  const arr = v => Array.isArray(v) ? v : [];
   if(structured.summary){
     sections.push(`<div class="playbook" style="margin-bottom:12px;"><b>Executive Summary</b><br>${importEsc(structured.summary)}</div>`);
   }
-  if(structured.anomalies?.length){
-    sections.push(`<div style="margin-bottom:12px;"><b>⚠ Anomalies (${structured.anomalies.length})</b>${structured.anomalies.map(a=>
-      `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--warn);padding-left:8px;">
-        <b>${importEsc(a.type.replace(/_/g,' '))} [${a.severity}]</b><br>
+  const anomalies = arr(structured.anomalies);
+  if(anomalies.length){
+    sections.push(`<div style="margin-bottom:12px;"><b>⚠ Anomalies (${anomalies.length})</b>${anomalies.map(a=>{
+      a = a && typeof a === 'object' ? a : {};
+      const rows = arr(a.rows);
+      return `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--warn);padding-left:8px;">
+        <b>${importEsc(String(a.type||'').replace(/_/g,' '))} [${importEsc(a.severity)}]</b><br>
         ${importEsc(a.evidence)}
-        ${a.rows?.length ? `<br><small>Rows: ${a.rows.join(', ')}</small>` : ''}
-      </div>`).join('')}</div>`);
+        ${rows.length ? `<br><small>Rows: ${importEsc(rows.join(', '))}</small>` : ''}
+      </div>`;
+    }).join('')}</div>`);
   }
-  if(structured.patterns?.length){
-    sections.push(`<div style="margin-bottom:12px;"><b>📊 Patterns (${structured.patterns.length})</b>${structured.patterns.map(p=>
-      `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--info);padding-left:8px;">
-        <b>${importEsc(p.type.replace(/_/g,' '))}</b><br>
+  const patterns = arr(structured.patterns);
+  if(patterns.length){
+    sections.push(`<div style="margin-bottom:12px;"><b>📊 Patterns (${patterns.length})</b>${patterns.map(p=>{
+      p = p && typeof p === 'object' ? p : {};
+      return `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--info);padding-left:8px;">
+        <b>${importEsc(String(p.type||'').replace(/_/g,' '))}</b><br>
         ${importEsc(p.description)}<br>
         <small>Evidence: ${importEsc(p.evidence)}</small>
-      </div>`).join('')}</div>`);
+      </div>`;
+    }).join('')}</div>`);
   }
-  if(structured.cross_references?.length){
-    sections.push(`<div style="margin-bottom:12px;"><b>🔗 Cross-References (${structured.cross_references.length})</b>${structured.cross_references.map(c=>
-      `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--accent);padding-left:8px;">
-        <b>${importEsc(c.type.replace(/_/g,' '))}</b><br>
+  const crossRefs = arr(structured.cross_references);
+  if(crossRefs.length){
+    sections.push(`<div style="margin-bottom:12px;"><b>🔗 Cross-References (${crossRefs.length})</b>${crossRefs.map(c=>{
+      c = c && typeof c === 'object' ? c : {};
+      return `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--accent);padding-left:8px;">
+        <b>${importEsc(String(c.type||'').replace(/_/g,' '))}</b><br>
         ${importEsc(c.description)}<br>
         <small>Evidence: ${importEsc(c.evidence)}</small>
-      </div>`).join('')}</div>`);
+      </div>`;
+    }).join('')}</div>`);
   }
-  if(structured.recommendations?.length){
-    sections.push(`<div><b>🎯 Prioritized Actions (${structured.recommendations.length})</b>${structured.recommendations
-      .sort((a,b)=>(a.priority||99)-(b.priority||99))
-      .map((r,i)=>`<div class="playbook" style="margin-top:8px;border-left:3px solid var(--ok);padding-left:8px;">
+  const recommendations = arr(structured.recommendations);
+  if(recommendations.length){
+    sections.push(`<div><b>🎯 Prioritized Actions (${recommendations.length})</b>${recommendations
+      .slice().sort((a,b)=>((a&&a.priority)||99)-((b&&b.priority)||99))
+      .map((r,i)=>{
+        r = r && typeof r === 'object' ? r : {};
+        return `<div class="playbook" style="margin-top:8px;border-left:3px solid var(--ok);padding-left:8px;">
         <b>${i+1}. ${importEsc(r.action)}</b><br>
         <small>Reason: ${importEsc(r.reason)}</small>
-      </div>`).join('')}</div>`);
+      </div>`;
+      }).join('')}</div>`);
   }
   if(!sections.length){
     box.innerHTML = '<div class="text-muted">AI returned no structured findings — the automated analysis above remains the baseline.</div>';
