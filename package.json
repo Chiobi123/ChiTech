@@ -10,6 +10,7 @@
     "deploy": "node scripts/deploy.mjs",
     "db:status": "node scripts/db-status.mjs",
     "version:bump": "node scripts/bump-version.mjs",
+"test:e2e:auth": "node scripts/test-e2e-auth.mjs",
     "login:cf": "wrangler login",
     "login:supabase": "supabase login"
   },
