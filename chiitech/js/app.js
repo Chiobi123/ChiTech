@@ -392,6 +392,7 @@ function renderAll(){
   safeRender('Tax analysis', renderTax);
   safeRender('Audit trail', renderAudit);
   safeRender('Growth engine', renderGrowth);
+  if(session.role==='company_admin' || session.role==='super_admin'){ safeRender('Growth Strategy', renderGrowthStrategy); }
   safeRender('Billing', renderBilling);
   if(session.role==='company_admin'){ safeRender('Team', renderTeam); safeRender('Auditor access', renderAuditorAccess); }
 }
@@ -416,7 +417,14 @@ function renderSection(name){
     else if(name==='billing') safeRender('Billing', renderBilling);
     else if(name==='team'||name==='auditoraccess'){ if(session.role==='company_admin'){ safeRender('Team', renderTeam); safeRender('Auditor access', renderAuditorAccess); } }
     else if(name==='imports'){ /* Imports section is static (file input + review UI) — nothing to re-render; data sections refresh on navigation. */ }
-    else if(name==='discovery') safeRender('Business Discovery', renderDiscovery);
+    else if(name==='bi') safeRender('Business Intelligence', renderBI);
+    else if(name==='growth-strategy'){
+      if(session.role==='company_admin' || session.role==='super_admin'){
+        safeRender('Growth Strategy', renderGrowthStrategy);
+      } else {
+        toast('The Growth Strategy section is for company admins and super admins only.');
+      }
+    } else if(name==='discovery') safeRender('Business Discovery', renderDiscovery);
   } catch(e){ console.error('renderSection:'+name, e); }
 }
 
@@ -1718,6 +1726,139 @@ function renderGrowth(){
     wrapEl.classList.add('hidden'); isoEl.classList.remove('hidden');
     renderIsoBars('g-iso-chart', weekLabels, weeks);
   } else {
+
+  }
+  // Business Intelligence Engine render
+  renderBI();
+  }
+
+function renderBI(){
+  // MAP ChiiTech STATE to BI ENGINE INPUT CONTRACT
+  const biInput = {
+    products: state.products || [],
+    customers: state.customers || [],
+    sales: state.sales || [],
+    expenses: state.expenses || []
+  };
+
+  // RUN BI ENGINE
+  const biResult = biEngine(biInput);
+
+  // BUILD HTML for each intelligence section
+  let html = '';
+
+  // 1. FINANCIAL OVERVIEW
+  const fin = biResult.verified.financial;
+  html += \`<div class="section"><div class="section-header"><h2>Financial Overview</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Total Revenue</div><div class="value" id="bi-revenue">₦` + (fin.revenue || 0).toLocaleString('en-NG') + `\</div><div class="stat-foot">Recorded sales revenue</div></div>\`;
+  html += \`<div class="stat"><div class="label">Gross Profit</div><div class="value" id="bi-gross-profit">₦` + (fin.grossProfit !== null ? fin.grossProfit.toLocaleString('en-NG') : 'N/A') + `\</div><div class="stat-foot">Revenue minus COGS where cost data available</div></div>\`;
+  html += \`<div class="stat"><div class="label">Operating Profit</div><div class="value" id="bi-operating-profit">₦` + (fin.operatingProfit !== null ? fin.operatingProfit.toLocaleString('en-NG') : 'N/A') + `\</div><div class="stat-foot">Gross profit minus operating expenses</div></div>\`;
+  html += \`<div class="stat"><div class="label">Profit Margin</div><div class="value" id="bi-profit-margin">` + (fin.profitMargin !== null ? fin.profitMargin.toFixed(1) + '%' : 'N/A') + `\</div><div class="stat-foot">Gross profit / revenue</div></div>\`;
+  html += \`<div class="stat"><div class="label">Net Profit</div><div class="value" id="bi-net-profit">N/A</div><div class="stat-foot">Requires tax data from Supabase</div></div>\`;
+  html += \`</div>\`;
+
+  // 2. SALES INTELLIGENCE
+  const sales = biResult.verified.sales;
+  html += \`<div class="section"><div class="section-header"><h2>Sales Intelligence</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Sales Volume</div><div class="value" id="bi-sales-volume">` + (sales.volume || 0) + `\</div><div class="stat-foot">Number of transactions</div></div>\`;
+  html += \`<div class="stat"><div class="label">Total Revenue</div><div class="value" id="bi-sales-revenue">₦` + (sales.revenue || 0).toLocaleString('en-NG') + `\</div><div class="stat-foot">Sum of sale totals</div></div>\`;
+  html += \`<div class="stat"><div class="label">Average Transaction Value</div><div class="value" id="bi-avg-txn">₦` + (sales.averageTransactionValue || 0).toLocaleString('en-NG') + `\</div><div class="stat-foot">Revenue / transaction count</div></div>\`;
+  html += \`<div class="stat"><div class="label">Growth Indicator</div><div class="value" id="bi-growth-direction">` + (sales.growthIndicator ? sales.growthIndicator.direction : 'stable') + `\</div><div class="stat-foot">` + (sales.growthIndicator ? sales.growthIndicator.percentage + '%' : '') + `\</div></div>\`;
+  html += \`<div class="stat"><div class="label">Best-Selling Products</div><div class="value" id="bi-best-products">` + (sales.bestProducts && sales.bestProducts.length > 0 ? sales.bestProducts.slice(0,3).map(p=>p.name).join(', ') : 'No data') + `\</div><div class="stat-foot">Top performers by quantity</div></div>\`;
+  html += \`<div class="stat"><div class="label">Seasonal Pattern</div><div class="value" id="bi-seasonal">` + (sales.seasonalPatterns || 'No data') + `\</div><div class="stat-foot">Based on quarterly comparison</div></div>\`;
+  html += \`<div class="stat"><div class="label">Period Comparison</div><div class="value" id="bi-period-comparison">` + (sales.periodComparison ? sales.periodComparison.direction : 'N/A') + `\</div><div class="stat-foot">Three-period comparison</div></div>\`;
+  html += \`<div class="stat"><div class="label">Revenue Concentration</div><div class="value" id="bi-concentration">` + (biResult.verified.risk.revenueConcentration.concentration) + `\</div><div class="stat-foot">HHI: ` + biResult.verified.risk.revenueConcentration.herfindalIndex.toFixed(4) + `\</div></div>\`;
+  html += \`<div class="stat"><div class="label">Repeat Purchase Rate</div><div class="value" id="bi-repeat-rate">` + (biResult.verified.customer.repeatPurchaseRate * 100).toFixed(1) + `%</div><div class="stat-foot">Customers with 2+ purchases</div></div>\`;
+  html += \`<div class="stat"><div class="label">Customer Concentration (HHI)</div><div class="value" id="bi-customer-hhi">` + biResult.verified.risk.customerConcentration.herfindalIndex.toFixed(4) + `\</div><div class="stat-foot">Lower = more fragmented</div></div>\`;
+  html += \`<div class="stat"><div class="label">Purchase Frequency</div><div class="value" id="bi-purchase-freq">` + (sales.purchaseFrequency || 'unknown') + `\</div><div class="stat-foot">Based on total purchases / customers</div></div>\`;
+  html += \`<div class="stat"><div class="label">Revenue per Customer</div><div class="value" id="bi-revenue-per-customer">₦` + ((sales.revenue || 0) / Math.max(sales.totalCustomers || 1, 1)).toLocaleString('en-NG') + `\</div><div class="stat-foot">Average spending per customer</div></div>\`;
+  html += \`<div class="section-footer">Data based on ` + (state.sales ? state.sales.length : 0) + ` sales transactions</div>\`;
+  html += \`<\/div>\`;
+
+  // 3. CUSTOMER INTELLIGENCE
+  const customer = biResult.verified.customer;
+  html += \`<div class="section"><div class="section-header"><h2>Customer Intelligence</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Total Customers</div><div class="value" id="bi-total-customers">` + (customer.totalCustomers || 0) + `\</div><div class="stat-foot">Identifiable customer records</div></div>\`;
+  html += \`<div class="stat"><div class="label">New Customers</div><div class="value" id="bi-new-customers">` + (customer.newCustomers || 0) + `\</div><div class="stat-foot">Customers without repeat history</div></div>\`;
+  html += \`<div class="stat"><div class="label">Returning Customers</div><div class="value" id="bi-returning-customers">` + (customer.returningCustomers || 0) + `\</div><div class="stat-foot">Customers with 2+ purchases</div></div>\`;
+  html += \`<div class="stat"><div class="label">Repeat Purchase Rate</div><div class="value" id="bi-repeat-rate2">` + (customer.repeatPurchaseRate * 100).toFixed(1) + `%</div><div class="stat-foot">Based on customer-matching between sales and customers arrays</div></div>\`;
+  html += \`<div class="stat"><div class="label">Average Spending</div><div class="value" id="bi-avg-spending">₦` + (customer.averageSpending ? customer.averageSpending.toLocaleString('en-NG') : 'N/A') + `\</div><div class="stat-foot">Total spending / customer count</div></div>\`;
+  html += \`<div class="stat"><div class="label">Customer Concentration (HHI)</div><div class="value" id="bi-cust-hhi">` + (biResult.verified.risk.riskLevels ? Object.values(biResult.verified.risk.riskLevels)[0] : 'N/A') + `\</div><div class="stat-foot">` + (biResult.verified.risk.riskLevels ? (biResult.verified.risk.riskLevels.customerConcentration || 'N/A') : 'N/A') + `\</div></div>\`;
+  html += \`<div class="stat"><div class="label">Retention Indicators</div><div class="value" id="bi-retention">` + (customer.retentionIndicators ? customer.retentionIndicators.join(', ') : 'N/A') + `\</div><div class="stat-foot">Evidence-supported insights</div></div>\`;
+  html += \`<div class="stat"><div class="label">Purchase Frequency</div><div class="value" id="bi-purchase-freq2">` + (customer.purchaseFrequency || 'unknown') + `\</div><div class="stat-foot">Based on avg purchases per customer</div></div>\`;
+  html += \`<div class="section-footer">Data based on ` + (state.customers ? state.customers.length : 0) + ` customer records</div>\`;
+  html += \`<\/div>\`;
+
+  // 4. PRODUCT INTELLIGENCE
+  const product = biResult.verified.product;
+  html += \`<div class="section"><div class="section-header"><h2>Product Intelligence</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Best-Selling Products</div><div class="value" id="bi-best-selling">` + (product.bestSelling && product.bestSelling.length > 0 ? product.bestSelling.slice(0,3).map(p=>p.name + ' (₦' + p.totalRevenue.toLocaleString() + ')').join(', ') : 'No data') + `\</div><div class="stat-foot">By total quantity sold</div></div>\`;
+  html += \`<div class="stat"><div class="label">Slow-Moving Products</div><div class="value" id="bi-slow-moving">` + (product.slowMoving && product.slowMoving.length > 0 ? product.slowMoving.slice(0,3).map(p=>p.name).join(', ') : 'No data') + `\</div><div class="stat-foot">Low or no sales activity</div></div>\`;
+  html += \`<div class="stat"><div class="label">Product Revenue</div><div class="value" id="bi-product-revenue">` + (product.productRevenue && Object.keys(product.productRevenue).length > 0 ? Object.entries(product.productRevenue).slice(0,3).map(([name, rev])=>name + ': ₦' + rev.toLocaleString()).join(', ') : 'No data') + `\</div><div class="stat-foot">Revenue by product</div></div>\`;
+  html += \`<div class="stat"><div class="label">Product Margins</div><div class="value" id="bi-product-margins">` + (product.productMargins && Object.keys(product.productMargins).length > 0 ? Object.entries(product.productMargins).slice(0,3).map(([name, margin])=>name + ': ' + (margin !== null ? margin + '%' : 'N/A')).join(', ') : 'No cost data') + `\</div><div class="stat-foot">` + (product.costDataCoverage || '0') + `% of products have cost data</div></div>\`;
+  html += \`<div class="stat"><div class="label">Low-Stock Products</div><div class="value" id="bi-low-stock">` + (product.lowStock && product.lowStock.length > 0 ? product.lowStock.map(p=>p.name).join(', ') : 'No products below reorder') + `\</div><div class="stat-foot">Stock ≤ reorder level</div></div>\`;
+  html += \`<div class="stat"><div class="label">Stock Availability</div><div class="value" id="bi-stock-avail">` + (product.stockAvailability || 'unknown') + `\</div><div class="stat-foot">Overall inventory assessment</div></div>\`;
+  html += \`<div class="stat"><div class="label">Cost Data Coverage</div><div class="value" id="bi-cost-coverage">` + (product.costDataCoverage || 0) + `%</div><div class="stat-foot">Products with cost records</div></div>\`;
+  html += \`<div class="section-footer">Data based on ` + (state.products ? state.products.length : 0) + ` product records</div>\`;
+  html += \`<\/div>\`;
+
+  // 5. OPERATIONAL INTELLIGENCE
+  const operational = biResult.verified.operational;
+  html += \`<div class="section"><div class="section-header"><h2>Operational Intelligence</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Outstanding Items</div><div class="value" id="bi-outstanding">` + (operational.outstandingItems && operational.outstandingItems.length > 0 ? operational.outstandingItems.length : 0) + `\</div><div class="stat-foot">Products at or below reorder level</div></div>\`;
+  html += \`<div class="stat"><div class="label">Flagged Expense Issues</div><div class="value" id="bi-flagged-issues">` + (operational.openIssues && operational.openIssues.length > 0 ? operational.openIssues.length : 0) + `\</div><div class="stat-foot">Expenses marked for review</div></div>\`;
+  html += \`<div class="stat"><div class="label">Low-Stock Products</div><div class="value" id="bi-operational-low-stock">` + (operational.lowStock && operational.lowStock.length > 0 ? operational.lowStock.map(p=>p.name).join(', ') : 'No low-stock products') + `\</div><div class="stat-foot">Products needing replenishment</div></div>\`;
+  html += \`<div class="stat"><div class="label">Replenishment Indicators</div><div class="value" id="bi-replenish">` + (operational.replenishmentIndicators && operational.replenishmentIndicators.length > 0 ? operational.replenishmentIndicators.join('; ') : 'No indicators') + `\</div><div class="stat-foot">Evidence-supported alerts</div></div>\`;
+  html += \`<div class="stat"><div class="label">Operational Inefficiencies</div><div class="value" id="bi-inefficiencies">` + (operational.operationalInefficiencies && operational.operationalInefficiencies.length > 0 ? operational.operationalInefficiencies.join('; ') : 'No identified inefficiencies') + `\</div><div class="stat-foot">Data-supported observations</div></div>\`;
+  html += \`<div class="section-footer">Data based on ` + (state.products ? state.products.length : 0) + ` products and ` + (state.expenses ? state.expenses.length : 0) + ` expenses</div>\`;
+  html += \`<\/div>\`;
+
+  // 6. BUSINESS RISK
+  const risk = biResult.verified.risk;
+  html += \`<div class="section"><div class="section-header"><h2>Business Risk</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Customer Concentration</div><div class="value" id="bi-cust-risk">` + (risk.riskLevels ? risk.riskLevels.customerConcentration : 'N/A') + `\</div><div class="stat-foot">Low / Moderate / High</div></div>\`;
+  html += \`<div class="stat"><div class="label">Revenue Concentration</div><div class="value" id="bi-rev-risk">` + (risk.riskLevels ? risk.riskLevels.revenueConcentration : 'N/A') + `\</div><div class="stat-foot">Low / Moderate / High</div></div>\`;
+  html += \`<div class="stat"><div class="label">Product Concentration</div><div class="value" id="bi-prod-risk">` + (risk.riskLevels ? risk.riskLevels.productConcentration : 'N/A') + `\</div><div class="stat-foot">Low / Moderate / High</div></div>\`;
+  html += \`<div class="stat"><div class="label">Declining Sales</div><div class="value" id="bi-declining-sales">` + (risk.decliningSales ? 'Yes — ' + risk.decliningSales : 'No') + `\</div><div class="stat-foot">Three-period comparison</div></div>\`;
+  html += \`<div class="stat"><div class="label">Expense Anomalies</div><div class="value" id="bi-exp-anomalies">` + (risk.expenseAnomalies && risk.expenseAnomalies.length > 0 ? risk.expenseAnomalies.length : 0) + `\</div><div class="stat-foot">Flagged expense records</div></div>\`;
+  html += \`<div class="stat"><div class="label">Stock-Related Risks</div><div class="value" id="bi-stock-risk">` + (risk.stockRelatedRisks && risk.stockRelatedRisks.length > 0 ? risk.stockRelatedRisks.length : 0) + `\</div><div class="stat-foot">Products at stockout risk</div></div>\`;
+  html += \`<div class="stat"><div class="label">Incomplete Records</div><div class="value" id="bi-incomplete">` + (risk.incompleteRecords && risk.incompleteRecords.length > 0 ? risk.incompleteRecords.length : 0) + `\</div><div class="stat-foot">Missing data items</div></div>\`;
+  html += \`<div class="stat"><div class="label">Risk Level Summary</div><div class="value" id="bi-risk-summary">` + (risk.riskLevels ? Object.entries(risk.riskLevels).filter(([k,v])=>v&&v!=='low').map(([k,v])=>k+': '+v).join(', ') : 'All low') + `\</div><div class="stat-foot">Overall risk assessment</div></div>\`;
+  html += \`<div class="section-footer">Data based on available customer, sales, product and expense records</div>\`;
+  html += \`<\/div>\`;
+
+  // 7. PERFORMANCE INDICATORS
+  const performance = biResult.verified.performance;
+  html += \`<div class="section"><div class="section-header"><h2>Performance Indicators</h2></div>\`;
+  html += \`<div class="kpi-row"><div class="kpi"><div class="kpi-label">Total Revenue</div><div class="kpi-value" id="bi-kpi-revenue">₦` + (performance.kpis && performance.kpis.some(k=>k.name==='totalRevenue') ? performance.kpis.find(k=>k.name==='totalRevenue').value : 0).toLocaleString('en-NG') + `\</div><div class="kpi-foot">Sum of sale totals</div></div>\`;
+  html += \`<div class="kpi"><div class="kpi-label">Average Transaction Value</div><div class="kpi-value" id="bi-kpi-avg-txn">₦` + (performance.kpis && performance.kpis.some(k=>k.name==='averageTransactionValue') ? performance.kpis.find(k=>k.name==='averageTransactionValue').value : 0).toLocaleString('en-NG') + `\</div><div class="kpi-foot">Revenue / transaction count</div></div>\`;
+  html += \`<div class="kpi"><div class="kpi-label">Gross Margin</div><div class="kpi-value" id="bi-kpi-gm">` + (performance.kpis && performance.kpis.some(k=>k.name==='grossMargin') ? performance.kpis.find(k=>k.name==='grossMargin').value : null !== null ? performance.kpis.find(k=>k.name==='grossMargin').value : 'N/A') + `\</div><div class="kpi-foot">Revenue minus COGS</div></div>\`;
+  html += \`<div class="kpi"><div class="kpi-label">Repeat Purchase Rate</div><div class="kpi-value" id="bi-kpi-rr">` + (performance.kpis && performance.kpis.some(k=>k.name==='repeatPurchaseRate') ? Math.round(performance.kpis.find(k=>k.name==='repeatPurchaseRate').value * 100) / 100 : 0) + `%</div><div class="kpi-foot">Customers with 2+ purchases</div></div>\`;
+  html += \`<div class="kpi"><div class="kpi-label">Customer Concentration HHI</div><div class="kpi-value" id="bi-kpi-cust-hhi">` + (performance.kpis && performance.kpis.some(k=>k.name==='customerConcentrationHHI') ? performance.kpis.find(k=>k.name==='customerConcentrationHHI').value : 0) + `\</div><div class="kpi-foot">HHI: lower = more fragmented</div></div>\`;
+  html += \`<div class="section-footer">Each KPI includes: name, value, calculation method, relevant period, data coverage, interpretation, limitations</div>\`;
+  html += \`<\/div>\`;
+
+  // 8. GROWTH OPPORTUNITIES
+  const opportunity = biResult.verified.opportunity;
+  html += \`<div class="section"><div class="section-header"><h2>Growth Opportunities</h2></div>\`;
+  html += \`<div class="opportunity-list">`;
+  if(opportunity.opportunities && opportunity.opportunities.length > 0){
+    opportunity.opportunities.slice(0,5).forEach((opp, i)=> {
+      const typeClass = opp.type === 'observed' ? 'observed' : opp.type === 'evidenceSupported' ? 'evidence-supported' : 'hypothesis';
+      html += \`<div class="opportunity-item ` + typeClass + \`"><div class="opportunity-title">` + opp.title + `</div><div class="opportunity-evidence">` + (opp.evidence || 'N/A') + `</div>` + (opp.recommendation ? \`<div class="opportunity-recommendation">Recommendation: ` + opp.recommendation + `</div>\` : '') + (opp.hypothesis ? \`<div class="opportunity-hypothesis">Hypothesis: ` + opp.hypothesis + `</div>\` : '') + `</div>\`;
+    });
+  } else {
+    html += 'No opportunities identified with current data';
+  }
+  html += `\</div><div class="section-footer">Distinguishes: 1) Observed facts 2) Evidence-supported recommendations 3) Hypotheses requiring additional information</div>\`;
+  html += `\</div>\`;
+
+  // INSERT ALL SECTIONS INTO THE PAGE
+  const biContainer = document.getElementById('bi-container');
+  if(biContainer){
+    biContainer.innerHTML = html;
+  }
+}
     wrapEl.classList.remove('hidden'); isoEl.classList.add('hidden');
     if(state.growth.chartStyle==='doughnut'){
       chiDoughnut('g-chart', { labels: weekLabels, values: weeks, centerLabel: fmtN(weeks.reduce((a,b)=>a+b,0)) });
@@ -2526,6 +2667,271 @@ function answerQuestion(q){
     else if(focused&&isMobile())revealComposer();
   });
 })();
+
+// MAP ChiiTech STATE to GROWTH STRATEGY ENGINE INPUT CONTRACT
+function renderGrowthStrategy() {
+  // Gather business data from ChiiTech state
+  const products = state.products || [];
+  const customers = state.customers || [];
+  const sales = state.sales || [];
+  const expenses = state.expenses || [];
+
+  // RUN GROWTH STRATEGY ENGINE
+  const discovery = window.gsDiscovery || { verified: { industry: { primary: 'Retail' }, businessModel: { primaryModel: 'retail' }, sizeClass: { sizeClass: 'small' } } };
+  const bi = biEngine({ products, customers, sales, expenses });
+
+  const growthInput = {
+    discovery,
+    bi,
+    goals: state.businessGoals || [],
+    constraints: state.businessConstraints || {},
+    resources: state.businessResources || {},
+    context: state.businessContext || 'ChiiTech business'
+  };
+
+  // VALIDATE INPUT CONTRACT
+  const contract = validateInput(growthInput);
+  if (!contract.valid) {
+    document.getElementById('gs-situation').innerHTML = '<p class="error">Insufficient data: ' + contract.gaps.join(', ') + '</p>';
+    document.getElementById('gs-problems').innerHTML = '<p class="error">Run a Discovery and BI assessment first.</p>';
+    document.getElementById('gs-opportunities').innerHTML = '<p class="error">Insufficient data for opportunity identification.</p>';
+    document.getElementById('gs-strategies').innerHTML = '<p class="error">Cannot generate strategies without valid data.</p>';
+    document.getElementById('gs-priorities').innerHTML = '';
+    document.getElementById('gs-agents').innerHTML = '';
+    document.getElementById('gs-roadmaps').innerHTML = '';
+    return;
+  }
+
+  // 1. BUSINESS SITUATION ASSESSMENT
+  const situation = assessBusinessSituation({ discovery, bi });
+  const situationHtml = `
+    <div class="stat"><b>Overall:</b> ${situation.condition.overall}</div>
+    <div class="stat"><b>Revenue Status:</b> ${situation.condition.revenueStatus}</div>
+    <div class="stat"><b>Customer Health:</b> ${situation.condition.customerHealth}</div>
+    <div class="stat"><b>Product Health:</b> ${situation.condition.productHealth}</div>
+    <div class="stat"><b>Financial Health:</b> ${situation.condition.financialHealth}</div>
+    <h3>Strengths</h3>
+    <ul>
+      ${situation.strengths.map(s => '<li>' + s + '</li>').join('')}
+    </ul>
+    <h3>Weaknesses</h3>
+    <ul>
+      ${situation.weaknesses.map(w => '<li>' + w + '</li>').join('')}
+    </ul>
+    <h3>Growth Barriers</h3>
+    <ul>
+      ${situation.growthBarriers.map(b => '<li>' + b + '</li>').join('')}
+    </ul>
+  `;
+  document.getElementById('gs-situation').innerHTML = situationHtml;
+
+  // 2. PROBLEM IDENTIFICATION
+  const problems = identifyProblems({ discovery, bi });
+  let problemsHtml = '';
+  const problemCategories = [
+    { key: 'revenueProblems', title: 'Revenue Problems' },
+    { key: 'customerProblems', title: 'Customer Problems' },
+    { key: 'productProblems', title: 'Product Problems' },
+    { key: 'financialRisks', title: 'Financial Risks' }
+  ];
+  for (const { key, title } of problemCategories) {
+    if (problems[key] && problems[key].length > 0) {
+      problemsHtml += '<h4>' + title + '</h4><ul>';
+      problemsHtml += problems[key].map(p => '<li>' + p + '</li>').join('');
+      problemsHtml += '</ul>';
+    }
+  }
+  if (!problemsHtml) problemsHtml = '<p>No identified problems with current data.</p>';
+  document.getElementById('gs-problems').innerHTML = problemsHtml;
+
+  // 3. OPPORTUNITY IDENTIFICATION
+  const { establishedOpportunities, hypotheses } = identifyOpportunities({ discovery, bi, goals: state.businessGoals || [], constraints: state.businessConstraints || {} });
+  let opportunitiesHtml = '';
+  if (establishedOpportunities && establishedOpportunities.length > 0) {
+    opportunitiesHtml += '<h3>Established Opportunities</h3><ul>';
+    establishedOpportunities.forEach(opp => {
+      opportunitiesHtml += '<li>' + opp.title + ': ' + (opp.evidence || 'No evidence') + '</li>';
+    });
+    opportunitiesHtml += '</ul>';
+  }
+  if (hypotheses && hypotheses.length > 0) {
+    opportunitiesHtml += '<h3>Hypotheses (requiring research)</h3><ul>';
+    hypotheses.forEach(hyp => {
+      opportunitiesHtml += '<li>' + hyp.title + ': ' + (hyp.evidence || 'No evidence') + ' — ' + (hyp.recommendation || 'Further research needed') + '</li>';
+    });
+    opportunitiesHtml += '</ul>';
+  }
+  if (!opportunitiesHtml) opportunitiesHtml = '<p>No opportunities identified with current data.</p>';
+  document.getElementById('gs-opportunities').innerHTML = opportunitiesHtml;
+
+  // 4. STRATEGY GENERATION
+  const strategies = [];
+  if (establishedOpportunities) {
+    establishedOpportunities.forEach(opp => {
+      const strategy = generateStrategy(opp, discovery, bi, state.businessGoals || [], state.businessConstraints || {}, state.businessResources || {});
+      strategies.push(strategy);
+    });
+  }
+  let strategiesHtml = '';
+  if (strategies.length > 0) {
+    strategiesHtml += '<ul>';
+    strategies.forEach(s => {
+      strategiesHtml += '<li><strong>' + s.title + '</strong>: ' + s.recommendedAction + ' (Resources: ' + s.requiredResources + ', Difficulty: ' + s.implementationDifficulty + ')';
+      if (s.successIndicators && s.successIndicators.length > 0) {
+        strategiesHtml += '<br><span class="small">Success: ' + s.successIndicators[0] + '</span>';
+      }
+      strategiesHtml += '</li>';
+    });
+    strategiesHtml += '</ul>';
+  } else {
+    strategiesHtml = '<p>No strategies generated with current data.</p>';
+  }
+  document.getElementById('gs-strategies').innerHTML = strategiesHtml;
+
+  // 5. PRIORITISATION
+  const prioritised = prioritiseStrategies(strategies, state.businessResources || {}, state.businessConstraints || {});
+  let prioritiesHtml = '';
+  if (prioritised && prioritised.length > 0) {
+    prioritiesHtml += '<ol>';
+    prioritised.forEach((s, i) => {
+      prioritiesHtml += '<li>Priority ' + (i+1) + ': ' + s.title + ' — ' + s.priorityExplanation + '</li>';
+    });
+    prioritiesHtml += '</ol>';
+  } else {
+    prioritiesHtml = '<p>No strategies to prioritize.</p>';
+  }
+  document.getElementById('gs-priorities').innerHTML = prioritiesHtml;
+
+  // 6. IMPLEMENTATION ROADMAPS
+  const roadmaps = generateRoadmaps(strategies, state.businessResources || {}, state.businessConstraints || {});
+  let roadmapsHtml = '';
+  if (roadmaps.immediate && roadmaps.immediate.length > 0) {
+    roadmapsHtml += '<h4>Immediate</h4><ul>';
+    roadmaps.immediate.forEach(r => {
+      roadmapsHtml += '<li>' + r.objective + ': ' + (r.steps[0] || '') + '</li>';
+    });
+    roadmapsHtml += '</ul>';
+  }
+  if (roadmaps.shortTerm && roadmaps.shortTerm.length > 0) {
+    roadmapsHtml += '<h4>Short-term</h4><ul>';
+    roadmaps.shortTerm.forEach(r => {
+      roadmapsHtml += '<li>' + r.objective + ': ' + (r.steps[0] || '') + '</li>';
+    });
+    roadmapsHtml += '</ul>';
+  }
+  if (roadmaps.mediumTerm && roadmaps.mediumTerm.length > 0) {
+    roadmapsHtml += '<h4>Medium-term</h4><ul>';
+    roadmaps.mediumTerm.forEach(r => {
+      roadmapsHtml += '<li>' + r.objective + ': ' + (r.steps[0] || '') + '</li>';
+    });
+    roadmapsHtml += '</ul>';
+  }
+  if (roadmaps.longTerm && roadmaps.longTerm.length > 0) {
+    roadmapsHtml += '<h4>Long-term</h4><ul>';
+    roadmaps.longTerm.forEach(r => {
+      roadmapsHtml += '<li>' + r.objective + ': ' + (r.steps[0] || '') + '</li>';
+    });
+    roadmapsHtml += '</ul>';
+  }
+  if (!roadmapsHtml) roadmapsHtml = '<p>No roadmaps available.</p>';
+  document.getElementById('gs-roadmaps').innerHTML = roadmapsHtml;
+
+  // 7. AI AGENT RECOMMENDATIONS
+  const agentRecs = recommendAgencies({
+    opportunities: { establishedOpportunities, hypotheses },
+    problems,
+    constraints: state.businessConstraints || {},
+    resources: state.businessResources || {},
+    goals: state.businessGoals || []
+  });
+  let agentsHtml = '';
+  if (agentRecs && agentRecs.length > 0) {
+    agentsHtml += '<ul>';
+    agentRecs.forEach(a => {
+      agentsHtml += '<li><strong>' + a.agent + '</strong>: ' + a.whyRecommended + ' (When: ' + a.whenToEngage + ')</li>';
+    });
+    agentsHtml += '</ul>';
+  } else {
+    agentsHtml = '<p>No agent recommendations.</p>';
+  }
+  document.getElementById('gs-agents').innerHTML = agentsHtml;
+
+  // 8. STRATEGY MONITORING
+  const monitoring = defineMonitoringStructure();
+  let monitoringHtml = '<p>No strategies tracked yet.</p>';
+  if (monitoring.strategies && monitoring.strategies.length > 0) {
+    monitoringHtml = '<ul><li>Strategies: ' + monitoring.strategies.length + '</li></ul>';
+  }
+  document.getElementById('gs-monitoring').innerHTML = monitoringHtml;
+}
+
+// MAP ChiiTech STATE to DISCOVERY ENGINE INPUT
+function renderDiscovery() {
+  // Gather business data from ChiiTech state
+  const products = state.products || [];
+  const customers = state.customers || [];
+  const sales = state.sales || [];
+  const expenses = state.expenses || [];
+
+  // RUN DISCOVERY ENGINE
+  const discoveryResult = discovery({ products, customers, sales, expenses });
+
+  // Build HTML for Discovery sections
+  let html = '';
+
+  // VERIFIED PROFILE
+  const verified = discoveryResult.verified;
+  html += \`<div class="section"><div class="section-header"><h2>Business Profile</h2></div>\`;
+  html += \`<div class="stat"><div class="label">Industry</div><div class="value" id="disc-industry">` + (verified.industry.primary || 'Unknown') + `\</div><div class="stat-foot">Primary industry classification</div></div>\`;
+  html += \`<div class="stat"><div class="business-model">Business Model</div><div class="value" id="disc-business-model">` + (verified.businessModel.primaryModel || 'unknown') + `\</div><div class="stat-foot">Primary business model</div></div>\`;
+  html += \`<div class="stat"><div class="label">Business Size</div><div class="value" id="disc-size">` + (verified.sizeClass.sizeClass || 'unknown') + `\</div><div class="stat-foot">` + (verified.sizeClass.confidence ? 'Confidence: ' + (verified.sizeClass.confidence * 100).toFixed(1) + '%' : '') + `\</div></div>\`;
+  html += \`<div class="stat"><div class="label">Customer Count</div><div class="value" id="disc-customer-count">` + (verified.customerProfile ? verified.customerProfile.customerCount || 0 : 0) + `\</div><div class="stat-foot">Total customer records</div></div>\`;
+  html += \`<div class="stat"><div class="label">Average Spending</div><div class="value" id="disc-avg-spending">₦` + (verified.customerProfile ? verified.customerProfile.averageSpending || 0 : 0).toLocaleString('en-NG') + `\</div><div class="stat-foot">Total spending / customer count</div></div>\`;
+  html += \`<div class="stat"><div class="label">Repeat Purchase Rate</div><div class="value" id="disc-repeat-rate">` + (verified.customerProfile ? (verified.customerProfile.repeatPurchaseRate * 100).toFixed(1) + '%' : 'N/A') + `\</div><div class="stat-foot">Customers with 2+ purchases</div></div>\`;
+  html += \`<div class="stat"><div class="label">Customer Concentration (HHI)</div><div class="value" id="disc-customer-hhi">` + (verified.customerConcentration ? verified.customerConcentration.herfindalIndex.toFixed(4) : 'N/A') + `\</div><div class="stat-foot">` + (verified.customerConcentration ? (verified.customerConcentration.concentration || 'N/A') : 'N/A') + `\</div></div>\`;
+  html += \`<div class="section-footer">Data based on ` + (state.products ? state.products.length : 0) + ` products, ` + (state.customers ? state.customers.length : 0) + ` customers, ` + (state.sales ? state.sales.length : 0) + ` sales</div>\`;
+  html += \`<\/div>\`;
+
+  // STRENGTHS & WEAKNESSES
+  const strengths = verified.strengths || [];
+  const weaknesses = verified.weaknesses || [];
+  const growthBarriers = verified.growthBarriers || [];
+
+  let contentHtml = '';
+  if (strengths.length > 0) {
+    contentHtml += '<h3>Strengths</h3><ul>';
+    strengths.forEach(s => contentHtml += '<li>' + s + '</li>');
+    contentHtml += '</ul>';
+  }
+  if (weaknesses.length > 0) {
+    contentHtml += '<h3>Weaknesses</h3><ul>';
+    weaknesses.forEach(w => contentHtml += '<li>' + w + '</li>');
+    contentHtml += '</ul>';
+  }
+  if (growthBarriers.length > 0) {
+    contentHtml += '<h3>Growth Barriers</h3><ul>';
+    growthBarriers.forEach(b => contentHtml += '<li>' + b + '</li>');
+    contentHtml += '</ul>';
+  }
+  if (contentHtml) {
+    html += \`<div><h3>Strengths & Weaknesses</h3>\` + contentHtml + \`</div>\`;
+  }
+
+  // OPPORTUNITIES
+  const opportunities = verified.opportunities || [];
+  if (opportunities && opportunities.length > 0) {
+    html += \`<div class="section"><div class="section-header"><h2>Identified Opportunities</h2></div>\`;
+    html += \`<ul>`;
+    opportunities.forEach(o => html += '<li>' + o + '</li>');
+    html += `</ul></div>`;
+  }
+
+  // INSERT INTO PAGE
+  const discContainer = document.getElementById('disc-container');
+  if (discContainer) {
+    discContainer.innerHTML = html;
+  }
+}
 
 // Business Discovery Engine renderer — invoked above; the function definition
 // is placed earlier in this file (renderDiscovery) and uses the discovery module

@@ -868,6 +868,8 @@ const SECTION_ACCESS = {
   tax: 'tax',
   audit: 'audit',
   growth: 'analytics',
+  'growth-strategy': 'admin',
+  bi: null,
   team: 'admin',
   billing: 'admin',
   auditoraccess: 'admin',

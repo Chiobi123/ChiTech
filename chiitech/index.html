@@ -465,6 +465,8 @@
     <div class="nav-link" data-nav="tax" data-target="tax"><span class="nav-icon"><i class="ti ti-receipt-tax"></i></span>Tax analysis</div>
     <div class="nav-link" data-nav="audit" data-target="audit"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>Audit trail</div>
     <div class="nav-link" data-nav="growth" data-target="growth"><span class="nav-icon"><i class="ti ti-trending-up"></i></span>Growth engine</div>
+    <div class="nav-link" data-nav="growth-strategy" data-target="growth-strategy"><span class="nav-icon"><i class="ti ti-brain"></i></span>Growth Strategy</div>
+    <div class="nav-link" data-nav="bi" data-target="bi"><span class="nav-icon"><i class="ti ti-bar-chart"></i></span>Business Intelligence</div>
     <div class="nav-link" data-nav="ai" data-target="ai"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>AI assistant</div>
     <div class="nav-link" data-nav="team" data-target="team"><span class="nav-icon"><i class="ti ti-users-group"></i></span>Team &amp; departments</div>
     <div class="nav-link" data-nav="billing" data-target="billing"><span class="nav-icon"><i class="ti ti-credit-card"></i></span>Billing &amp; payouts</div>
@@ -554,7 +556,25 @@
           <tbody id="sa-table"></tbody>
         </table>
       </div>
+    <!-- ---------- BUSINESS DISCOVERY ---------- -->
+    <section id="sec-discovery" class="section">
+      <div class="topbar">
+        <div><div class="page-title">Business Discovery</div><div class="page-sub">Business classification and analysis from product, customer, sales and expense data</div></div>
+      </div>
+      <div class="section-explainer">
+        <b>What this does:</b> the Business Discovery Engine analyzes your registered products, customers, sales and expenses using deterministic industry classification and accumulation scoring. Produces industry profiling, business size estimation, strengths and weaknesses identification, and growth barrier analysis — all without paid APIs or model subscriptions.
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Business Profile</div><div class="card-sub">Industry, size, customer analysis and key metrics</div>
+        </div>
+        <div id="disc-container" style="min-height:400px; margin-top:16px;">
+          <!-- Discovery content rendered by app.js -->
+        </div>
+      </div>
     </section>
+
+
 
     <!-- ---------- IMPORT & ANALYSIS ---------- -->
     <section id="sec-imports" class="section">
@@ -1205,6 +1225,83 @@
         </table>
       </div>
     </section>
+
+    <!-- ---------- BUSINESS INTELLIGENCE ---------- -->
+    <section id="sec-bi" class="section">
+      <div class="topbar">
+        <div><div class="page-title">Business Intelligence</div><div class="page-sub">Eight intelligence sections for data-driven business management</div></div>
+      </div>
+      <div class="section-explainer">
+        <b>What this does:</b> the Business Intelligence engine analyzes your registered products, customers, sales and expenses using deterministic rule-based calculations. Produces financial overviews, sales trends, customer analysis, product performance, operational insights, risk assessment, performance KPIs and growth opportunities — all without paid APIs or model subscriptions.
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Business Intelligence</div><div class="card-sub">Eight sections: Financial, Sales, Customer, Product, Operational, Risk, Performance, Opportunities</div>
+        </div>
+        <div id="bi-container" style="min-height:400px; margin-top:16px;">
+          <!-- BI content rendered by app.js -->
+        </div>
+      </div>
+        <!-- ---------- GROWTH STRATEGY ---------- -->
+    <section id="sec-growth-strategy" class="section">
+      <div class="topbar">
+        <div><div class="page-title">Growth Strategy</div><div class="page-sub">Evidence-based growth strategies from business discovery and intelligence</div></div>
+      </div>
+      <div class="section-explainer">
+        <b>What this does:</b> the Growth Strategy engine combines outputs from the Business Discovery Engine and Business Intelligence Engine with business goals, constraints and resources to generate evidence-based strategies with transparent prioritisation and implementation roadmaps.
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Business Situation Overview</div><div class="card-sub">Current condition, strengths, weaknesses and growth barriers</div>
+        </div>
+        <div id="gs-situation" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Identified Problems</div><div class="card-sub">Revenue, customer, product, operational and financial risks</div>
+        </div>
+        <div id="gs-problems" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Growth Opportunities</div><div class="card-sub">Established opportunities and hypotheses requiring further research</div>
+        </div>
+        <div id="gs-opportunities" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Recommended Strategies</div><div class="card-sub">Strategy titles, actions, resources and difficulty</div>
+        </div>
+        <div id="gs-strategies" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Priority Rankings</div><div class="card-sub">Weighted criteria scores with explanations</div>
+        </div>
+        <div id="gs-priorities" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Implementation Roadmaps</div><div class="card-sub">Immediate, short-term, medium-term and long-term initiatives</div>
+        </div>
+        <div id="gs-roadmaps" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Recommended AI Agents</div><div class="card-sub">Specialist agents based on business needs</div>
+        </div>
+        <div id="gs-agents" style="margin-top:16px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Strategy Monitoring</div><div class="card-sub">Tracking accepted/rejected strategies and progress</div>
+        </div>
+        <div id="gs-monitoring" style="margin-top:16px;"></div>
+      </div>
+    </section>
+
+
+</section>
 
     <!-- ---------- AI ASSISTANT ---------- -->
     <section id="sec-ai" class="section">
