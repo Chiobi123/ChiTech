@@ -7,7 +7,8 @@
    This is the biggest file in the app. Read it top to bottom in
    this order and it should make sense as a whole:
 
-   1. BOOT              — what runs when the page first loads
+   1. BUSINESS DISCOVERY   — industry identification, business model detection, size estimation, customer analysis
+   2. BOOT              — what runs when the page first loads
    2. NAVIGATION         — switching between sections, mobile menu
    3. AUDIT ENGINE       — the hash-chained log every action writes to
    4. PRODUCTS           — add product, edit price
@@ -415,6 +416,7 @@ function renderSection(name){
     else if(name==='billing') safeRender('Billing', renderBilling);
     else if(name==='team'||name==='auditoraccess'){ if(session.role==='company_admin'){ safeRender('Team', renderTeam); safeRender('Auditor access', renderAuditorAccess); } }
     else if(name==='imports'){ /* Imports section is static (file input + review UI) — nothing to re-render; data sections refresh on navigation. */ }
+    else if(name==='discovery') safeRender('Business Discovery', renderDiscovery);
   } catch(e){ console.error('renderSection:'+name, e); }
 }
 
@@ -2524,3 +2526,7 @@ function answerQuestion(q){
     else if(focused&&isMobile())revealComposer();
   });
 })();
+
+// Business Discovery Engine renderer — invoked above; the function definition
+// is placed earlier in this file (renderDiscovery) and uses the discovery module
+// (js/discovery.js) for deterministic, industry-agnostic business profiling.
