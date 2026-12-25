@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261223d">
+<link rel="stylesheet" href="css/style.css?v=20261225a">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -465,14 +465,12 @@
     <div class="nav-link" data-nav="tax" data-target="tax"><span class="nav-icon"><i class="ti ti-receipt-tax"></i></span>Tax analysis</div>
     <div class="nav-link" data-nav="audit" data-target="audit"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>Audit trail</div>
     <div class="nav-link" data-nav="growth" data-target="growth"><span class="nav-icon"><i class="ti ti-trending-up"></i></span>Growth engine</div>
-    <div class="nav-link" data-nav="growth-strategy" data-target="growth-strategy"><span class="nav-icon"><i class="ti ti-brain"></i></span>Growth Strategy</div>
-    <div class="nav-link" data-nav="bi" data-target="bi"><span class="nav-icon"><i class="ti ti-bar-chart"></i></span>Business Intelligence</div>
-    <div class="nav-link" data-nav="ai" data-target="ai"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>AI assistant</div>
+    <div class="nav-link" data-nav="advanced-features" data-target="advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>Advanced Features</div>
+    <div class="nav-link" data-nav="ai" data-target="ai"><span class="nav-icon"><i class="ti ti-robot"></i></span>AI assistant</div>
     <div class="nav-link" data-nav="team" data-target="team"><span class="nav-icon"><i class="ti ti-users-group"></i></span>Team &amp; departments</div>
     <div class="nav-link" data-nav="billing" data-target="billing"><span class="nav-icon"><i class="ti ti-credit-card"></i></span>Billing &amp; payouts</div>
     <div class="nav-link" data-nav="auditoraccess" data-target="auditoraccess"><span class="nav-icon"><i class="ti ti-user-search"></i></span>Auditor access</div>
     <div class="nav-link" data-nav="imports" data-target="imports"><span class="nav-icon"><i class="ti ti-file-import"></i></span>Import &amp; analysis</div>
-    <div class="nav-link" data-nav="discovery" data-target="discovery"><span class="nav-icon"><i class="ti ti-search"></i></span>Business Discovery</div>
     <div class="nav-link" data-nav="auditor" data-target="auditor"><span class="nav-icon"><i class="ti ti-shield-lock"></i></span>Auditor Command Center</div>
 
     <div class="sidebar-foot">
@@ -556,25 +554,7 @@
           <tbody id="sa-table"></tbody>
         </table>
       </div>
-    <!-- ---------- BUSINESS DISCOVERY ---------- -->
-    <section id="sec-discovery" class="section">
-      <div class="topbar">
-        <div><div class="page-title">Business Discovery</div><div class="page-sub">Business classification and analysis from product, customer, sales and expense data</div></div>
-      </div>
-      <div class="section-explainer">
-        <b>What this does:</b> the Business Discovery Engine analyzes your registered products, customers, sales and expenses using deterministic industry classification and accumulation scoring. Produces industry profiling, business size estimation, strengths and weaknesses identification, and growth barrier analysis — all without paid APIs or model subscriptions.
-      </div>
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">Business Profile</div><div class="card-sub">Industry, size, customer analysis and key metrics</div>
-        </div>
-        <div id="disc-container" style="min-height:400px; margin-top:16px;">
-          <!-- Discovery content rendered by app.js -->
-        </div>
-      </div>
     </section>
-
-
 
     <!-- ---------- IMPORT & ANALYSIS ---------- -->
     <section id="sec-imports" class="section">
@@ -1226,11 +1206,46 @@
       </div>
     </section>
 
-    <!-- ---------- BUSINESS INTELLIGENCE ---------- -->
-    <section id="sec-bi" class="section">
+    <!-- ---------- ADVANCED FEATURES ---------- -->
+    <section id="sec-advanced-features" class="section">
       <div class="topbar">
-        <div><div class="page-title">Business Intelligence</div><div class="page-sub">Eight intelligence sections for data-driven business management</div></div>
+        <div><div class="page-title">Advanced Features</div><div class="page-sub">Business Discovery, Business Intelligence and Growth Strategy engines</div></div>
       </div>
+      <div class="section-explainer">
+        <b>What this does:</b> three deterministic, evidence-based AI engines running on your real company data — Business Discovery classifies your business, Business Intelligence analyses performance across eight areas, and Growth Strategy produces prioritised, actionable strategies.
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-head"><div class="card-title">Jump to a feature</div></div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; padding:12px 0;">
+          <button type="button" class="btn" onclick="document.getElementById('af-discovery').scrollIntoView({behavior:'smooth'})">Business Discovery</button>
+          <button type="button" class="btn" onclick="document.getElementById('af-bi').scrollIntoView({behavior:'smooth'})">Business Intelligence</button>
+          <button type="button" class="btn" onclick="document.getElementById('af-growth-strategy').scrollIntoView({behavior:'smooth'})">Growth Strategy</button>
+        </div>
+      </div>
+
+      <!-- ---------- SUBSECTION 1: BUSINESS DISCOVERY ---------- -->
+      <div id="af-discovery" class="af-subsection">
+        <div class="topbar">
+          <div><div class="page-title" style="font-size:20px;">1. Business Discovery</div><div class="page-sub">Business classification and analysis from product, customer, sales and expense data</div></div>
+        </div>
+      <div class="section-explainer">
+        <b>What this does:</b> the Business Discovery Engine analyzes your registered products, customers, sales and expenses using deterministic industry classification and accumulation scoring. Produces industry profiling, business size estimation, strengths and weaknesses identification, and growth barrier analysis — all without paid APIs or model subscriptions.
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Business Profile</div><div class="card-sub">Industry, size, customer analysis and key metrics</div>
+        </div>
+        <div id="disc-container" style="min-height:400px; margin-top:16px;">
+          <!-- Discovery content rendered by app.js -->
+        </div>
+      </div>
+      </div>
+
+      <!-- ---------- SUBSECTION 2: BUSINESS INTELLIGENCE ---------- -->
+      <div id="af-bi" class="af-subsection">
+        <div class="topbar">
+          <div><div class="page-title" style="font-size:20px;">2. Business Intelligence</div><div class="page-sub">Eight intelligence sections for data-driven business management</div></div>
+        </div>
       <div class="section-explainer">
         <b>What this does:</b> the Business Intelligence engine analyzes your registered products, customers, sales and expenses using deterministic rule-based calculations. Produces financial overviews, sales trends, customer analysis, product performance, operational insights, risk assessment, performance KPIs and growth opportunities — all without paid APIs or model subscriptions.
       </div>
@@ -1242,11 +1257,13 @@
           <!-- BI content rendered by app.js -->
         </div>
       </div>
-        <!-- ---------- GROWTH STRATEGY ---------- -->
-    <section id="sec-growth-strategy" class="section">
-      <div class="topbar">
-        <div><div class="page-title">Growth Strategy</div><div class="page-sub">Evidence-based growth strategies from business discovery and intelligence</div></div>
       </div>
+
+      <!-- ---------- SUBSECTION 3: GROWTH STRATEGY ---------- -->
+      <div id="af-growth-strategy" class="af-subsection">
+        <div class="topbar">
+          <div><div class="page-title" style="font-size:20px;">3. Growth Strategy</div><div class="page-sub">Evidence-based growth strategies from business discovery and intelligence</div></div>
+        </div>
       <div class="section-explainer">
         <b>What this does:</b> the Growth Strategy engine combines outputs from the Business Discovery Engine and Business Intelligence Engine with business goals, constraints and resources to generate evidence-based strategies with transparent prioritisation and implementation roadmaps.
       </div>
@@ -1298,10 +1315,8 @@
         </div>
         <div id="gs-monitoring" style="margin-top:16px;"></div>
       </div>
+      </div>
     </section>
-
-
-</section>
 
     <!-- ---------- AI ASSISTANT ---------- -->
     <section id="sec-ai" class="section">
@@ -1573,12 +1588,15 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261223d"></script>
-<script defer src="js/data.js?v=20261223d"></script>
-<script defer src="js/auth.js?v=20261223d"></script>
-<script defer src="js/imports.js?v=20261223d"></script>
-<script defer src="js/charts.js?v=20261223d"></script>
-<script defer src="js/health-gauge.js?v=20261223d"></script>
-<script defer src="js/app.js?v=20261223d"></script>
+<script defer src="js/supabase-config.js?v=20261225a"></script>
+<script defer src="js/data.js?v=20261225a"></script>
+<script defer src="js/auth.js?v=20261225a"></script>
+<script defer src="js/imports.js?v=20261225a"></script>
+<script defer src="js/charts.js?v=20261225a"></script>
+<script defer src="js/health-gauge.js?v=20261225a"></script>
+<script defer src="js/discovery.js?v=20261225a"></script>
+<script defer src="js/bi-engine.js?v=20261225a"></script>
+<script defer src="js/growth-strategy-engine.js?v=20261225a"></script>
+<script defer src="js/app.js?v=20261225a"></script>
 </body>
 </html>
