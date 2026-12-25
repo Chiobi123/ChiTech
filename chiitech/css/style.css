@@ -147,7 +147,7 @@ tr:hover .badge{ transform:translateY(-1px); }
 /* Collapsed "CT" logo that expands to "ChiiTech" on hover — only used
    post-login (sidebar/mobile topbar); the login screen keeps the full
    wordmark since a first-time visitor won't know what "CT" means yet. */
-.brand-hover{cursor:default;display:inline-flex;align-items:center;}
+.brand-hover{cursor:pointer;display:inline-flex;align-items:center;user-select:none;}
 .brand-full{display:none;}
 .brand-hover:hover .brand-short{display:none;}
 .brand-hover:hover .brand-full{display:inline;}

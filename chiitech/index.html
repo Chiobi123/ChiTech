@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261225c">
+<link rel="stylesheet" href="css/style.css?v=20261225d">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -444,7 +444,7 @@
 
   <div class="mobile-topbar">
     <div class="hamburger" onclick="toggleMobileMenu()" role="button" tabindex="0" aria-label="Open navigation menu" onkeydown="if(event.key==='Enter'||event.key===' '){toggleMobileMenu()}"><i class="ti ti-menu-2" aria-hidden="true"></i></div>
-    <div class="brand brand-hover"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
+    <div class="brand brand-hover" role="button" tabindex="0" aria-label="Go to home page" onclick="goHome()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome()}"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
     <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
       <span class="theme-icon theme-icon-sun" aria-hidden="true">&#9728;</span>
       <span class="theme-icon theme-icon-moon" aria-hidden="true">&#9790;</span>
@@ -453,7 +453,7 @@
   <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleMobileMenu(false)"></div>
 
   <nav class="sidebar" id="sidebar">
-    <div class="brand brand-hover"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
+    <div class="brand brand-hover" role="button" tabindex="0" aria-label="Go to home page" onclick="goHome()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome()}"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
     <div class="brand-sub" id="sidebar-sub">Business &amp; audit console</div>
 
     <div class="nav-link active" data-nav="dashboard" data-target="dashboard"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</div>
@@ -582,7 +582,7 @@
         <div id="sa-disc-container" style="margin-top:16px;"></div>
       </div>
       <div id="sa-af-bi" class="af-subsection">
-        <div class="topbar"><div class="page-title" style="font-size:20px;">2. Business Intelligence</div><div class="page-sub">Aggregate platform sales distribution and company metrics</div></div></div>
+        <div class="topbar"><div><div class="page-title" style="font-size:20px;">2. Business Intelligence</div><div class="page-sub">Aggregate platform sales distribution and company metrics</div></div></div>
         <div id="sa-bi-container" style="margin-top:16px;"></div>
       </div>
       <div id="sa-af-growth" class="af-subsection">
@@ -1624,15 +1624,15 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261225c"></script>
-<script defer src="js/data.js?v=20261225c"></script>
-<script defer src="js/auth.js?v=20261225c"></script>
-<script defer src="js/imports.js?v=20261225c"></script>
-<script defer src="js/charts.js?v=20261225c"></script>
-<script defer src="js/health-gauge.js?v=20261225c"></script>
-<script defer src="js/discovery.js?v=20261225c"></script>
-<script defer src="js/bi-engine.js?v=20261225c"></script>
-<script defer src="js/growth-strategy-engine.js?v=20261225c"></script>
-<script defer src="js/app.js?v=20261225c"></script>
+<script defer src="js/supabase-config.js?v=20261225d"></script>
+<script defer src="js/data.js?v=20261225d"></script>
+<script defer src="js/auth.js?v=20261225d"></script>
+<script defer src="js/imports.js?v=20261225d"></script>
+<script defer src="js/charts.js?v=20261225d"></script>
+<script defer src="js/health-gauge.js?v=20261225d"></script>
+<script defer src="js/discovery.js?v=20261225d"></script>
+<script defer src="js/bi-engine.js?v=20261225d"></script>
+<script defer src="js/growth-strategy-engine.js?v=20261225d"></script>
+<script defer src="js/app.js?v=20261225d"></script>
 </body>
 </html>

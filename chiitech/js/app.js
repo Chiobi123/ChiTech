@@ -547,6 +547,23 @@ function goBack(){
   document.getElementById('back-btn').classList.toggle('hidden', navStack.length===0);
 }
 
+/** Logo tap → home page for the signed-in role. */
+function goHome(){
+  if(!session) return;
+  if(session.role==='super_admin'){ showSection('superadmin'); return; }
+  if(session.role==='auditor'){ showSection('auditor'); return; }
+  if(session.role==='company_admin'){ showSection('dashboard'); toggleMobileMenu(false); return; }
+  const order = ['dashboard','sales','products','customers','orders','expenses','tax','audit','growth','bi','advanced-features','ai'];
+  const first = order.find(name=>{
+    const dept = SECTION_ACCESS[name];
+    if(dept===null) return true;
+    if(dept==='admin') return false;
+    return canAccess(dept);
+  });
+  if(first) showSection(first);
+  toggleMobileMenu(false);
+}
+
 function toggleMobileMenu(force){
   const sidebar = document.getElementById('sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
