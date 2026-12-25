@@ -69,7 +69,10 @@ try {
   // only compiles a functions/ directory that is NOT inside the static root.
   await rm(stagedFunctions, { recursive: true, force: true });
   await cp(join(site, 'functions'), stagedFunctions, { recursive: true });
-  execSync('wrangler pages deploy dist --project-name chiitech', { cwd: root, stdio: 'inherit' });
+  // Always deploy to the production alias (chiitech.pages.dev). Without an
+  // explicit branch, wrangler infers the current git branch and publishes a
+  // separate preview deployment/alias, splitting the live site from dev work.
+  execSync('wrangler pages deploy dist --project-name chiitech --branch=main', { cwd: root, stdio: 'inherit' });
 } catch {
   console.error('\nDeploy failed.');
   console.error('If this is an auth error, run: npm run login:cf\n');
