@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261225b">
+<link rel="stylesheet" href="css/style.css?v=20261225c">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -466,6 +466,7 @@
     <div class="nav-link" data-nav="audit" data-target="audit"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>Audit trail</div>
     <div class="nav-link" data-nav="growth" data-target="growth"><span class="nav-icon"><i class="ti ti-trending-up"></i></span>Growth engine</div>
     <div class="nav-link" data-nav="advanced-features" data-target="advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>Advanced Features</div>
+    <div class="nav-link hidden" data-nav="sa-advanced-features" data-target="sa-advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>Advanced Features</div>
     <div class="nav-link" data-nav="ai" data-target="ai"><span class="nav-icon"><i class="ti ti-robot"></i></span>AI assistant</div>
     <div class="nav-link" data-nav="team" data-target="team"><span class="nav-icon"><i class="ti ti-users-group"></i></span>Team &amp; departments</div>
     <div class="nav-link" data-nav="billing" data-target="billing"><span class="nav-icon"><i class="ti ti-credit-card"></i></span>Billing &amp; payouts</div>
@@ -553,6 +554,40 @@
           <thead><tr><th>Company</th><th>Code</th><th>Owner</th><th>Plan</th><th>Team size</th><th>Joined</th><th></th></tr></thead>
           <tbody id="sa-table"></tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- ---------- SUPER ADMIN ADVANCED FEATURES ---------- -->
+    <section id="sec-sa-advanced-features" class="section">
+      <div class="topbar">
+        <div><div class="page-title">Advanced Features <span class="super-badge">Super admin</span></div>
+        <div class="page-sub">Platform-level Discovery, Intelligence and Growth Strategy from platform_overview aggregates</div></div>
+      </div>
+      <div class="section-explainer">
+        <b>Platform-level view:</b> Super Admin is intentionally separated from every company workspace (RLS).
+        These three engines run only on aggregate platform data returned by <code>platform_overview</code> —
+        companies, team sizes and recorded sales totals per company. Individual company transactions, products,
+        customers and expenses are not exposed here, and no figures are fabricated.
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-head"><div class="card-title">Jump to a feature</div></div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; padding:12px 0;">
+          <button type="button" class="btn" onclick="document.getElementById('sa-af-discovery').scrollIntoView({behavior:'smooth'})">Business Discovery</button>
+          <button type="button" class="btn" onclick="document.getElementById('sa-af-bi').scrollIntoView({behavior:'smooth'})">Business Intelligence</button>
+          <button type="button" class="btn" onclick="document.getElementById('sa-af-growth').scrollIntoView({behavior:'smooth'})">Growth Strategy</button>
+        </div>
+      </div>
+      <div id="sa-af-discovery" class="af-subsection">
+        <div class="topbar"><div><div class="page-title" style="font-size:20px;">1. Business Discovery</div><div class="page-sub">Platform composition from registered companies</div></div></div>
+        <div id="sa-disc-container" style="margin-top:16px;"></div>
+      </div>
+      <div id="sa-af-bi" class="af-subsection">
+        <div class="topbar"><div class="page-title" style="font-size:20px;">2. Business Intelligence</div><div class="page-sub">Aggregate platform sales distribution and company metrics</div></div></div>
+        <div id="sa-bi-container" style="margin-top:16px;"></div>
+      </div>
+      <div id="sa-af-growth" class="af-subsection">
+        <div class="topbar"><div><div class="page-title" style="font-size:20px;">3. Growth Strategy</div><div class="page-sub">Platform-level strategies with stated data limitations</div></div></div>
+        <div id="sa-gs-container" style="margin-top:16px;"></div>
       </div>
     </section>
 
@@ -1589,15 +1624,15 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261225b"></script>
-<script defer src="js/data.js?v=20261225b"></script>
-<script defer src="js/auth.js?v=20261225b"></script>
-<script defer src="js/imports.js?v=20261225b"></script>
-<script defer src="js/charts.js?v=20261225b"></script>
-<script defer src="js/health-gauge.js?v=20261225b"></script>
-<script defer src="js/discovery.js?v=20261225b"></script>
-<script defer src="js/bi-engine.js?v=20261225b"></script>
-<script defer src="js/growth-strategy-engine.js?v=20261225b"></script>
-<script defer src="js/app.js?v=20261225b"></script>
+<script defer src="js/supabase-config.js?v=20261225c"></script>
+<script defer src="js/data.js?v=20261225c"></script>
+<script defer src="js/auth.js?v=20261225c"></script>
+<script defer src="js/imports.js?v=20261225c"></script>
+<script defer src="js/charts.js?v=20261225c"></script>
+<script defer src="js/health-gauge.js?v=20261225c"></script>
+<script defer src="js/discovery.js?v=20261225c"></script>
+<script defer src="js/bi-engine.js?v=20261225c"></script>
+<script defer src="js/growth-strategy-engine.js?v=20261225c"></script>
+<script defer src="js/app.js?v=20261225c"></script>
 </body>
 </html>

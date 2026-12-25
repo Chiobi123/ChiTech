@@ -291,6 +291,7 @@ async function bootApp(opts){
     saveSession(session);
     platform = await loadPlatform();
     document.querySelectorAll('.nav-link, .mobile-nav .nav-item').forEach(el=>el.classList.add('hidden'));
+    document.querySelector('[data-nav="sa-advanced-features"]')?.classList.remove('hidden');
     document.getElementById('imp-banner').classList.add('hidden');
     document.getElementById('auditor-banner').classList.add('hidden');
     document.getElementById('sidebar-sub').textContent = 'Platform console';
@@ -401,9 +402,13 @@ function renderAll(){
  *  how large the books grow. Mutations re-render only the visible
  *  section; every section refreshes when navigated to. */
 function renderSection(name){
-  if(!state || !session) return;
+  if(!session) return;
   try {
-    if(session.role==='super_admin'){ safeRender('Platform console', renderSuperAdmin); return; }
+    if(session.role==='super_admin'){
+      if(name==='sa-advanced-features'){ safeRender('Platform Advanced Features', renderSuperAdminAdvancedFeatures); return; }
+      safeRender('Platform console', renderSuperAdmin); return;
+    }
+    if(!state) return;
     if(session.role==='auditor'){ safeRender('Auditor Command Center', renderAuditorCommandCenter); return; }
     if(name==='dashboard') safeRender('Dashboard', renderDashboard);
     else if(name==='sales') safeRender('Sales', renderSales);
@@ -427,6 +432,62 @@ function renderAdvancedFeatures(){
   safeRender('Business Discovery', renderDiscovery);
   safeRender('Business Intelligence', renderBI);
   safeRender('Growth Strategy', renderGrowthStrategy);
+}
+
+/* Super Admin Advanced Features — platform-level view only.
+   Uses platform_overview aggregates, never another company's private rows. */
+function renderSuperAdminAdvancedFeatures(){
+  const companies = (platform && platform.companies) || [];
+  const salesByCompany = (platform && platform.salesByCompany) || {};
+  // ponytail: one aggregate sale per company (platform_overview has no line items);
+  // per-company transaction reads would require impersonation and are forbidden.
+  const customers = companies.map(c=>({ id:c.id, name:c.name, totalSpent:Number(salesByCompany[c.id]||0), visits:0, tier:c.plan }));
+  const sales = companies.filter(c=>Number(salesByCompany[c.id]||0)>0).map(c=>({
+    id:c.id, time:c.createdAt, total:Number(salesByCompany[c.id]||0),
+    subtotal:Number(salesByCompany[c.id]||0), cost:null, customerId:c.id, customerName:c.name, items:[]
+  }));
+  const input = { products:[], customers, sales, expenses:[] };
+  const disc = discoverBusiness(input);
+  const bi = biEngine(input);
+  const gs = growthStrategyEngine({ discovery:disc, bi, goals:[], constraints:{}, resources:{}, context:'ChiiTech platform aggregate view' });
+
+  const note = '<div class="section-explainer"><b>Data scope:</b> aggregate platform_overview only — ' +
+    companies.length + ' registered companies, ' + sales.length + ' with recorded sales totals. ' +
+    'No company transaction, product, customer or expense records are accessed.</div>';
+
+  const list = (arr) => arr && arr.length ? '<ul>' + arr.map(x=>'<li>'+escapeHtml(String(x))+'</li>').join('') + '</ul>' : '<p class="text-muted">None identified from available platform data.</p>';
+
+  const d = disc.verified;
+  document.getElementById('sa-disc-container').innerHTML = note +
+    '<div class="af-engine-block"><div class="section-header"><h2>Platform Profile</h2></div>' +
+    '<div class="stat"><div class="label">Industry classification</div><div class="value">'+escapeHtml(d.industry.primary)+'</div><div class="stat-foot">'+escapeHtml(d.industry.evidence)+'</div></div>' +
+    '<div class="stat"><div class="label">Business model</div><div class="value">'+escapeHtml(d.businessModel.primaryModel)+'</div><div class="stat-foot">Confidence: '+Math.round((d.businessModel.confidence||0)*100)+'%</div></div>' +
+    '<div class="stat"><div class="label">Registered companies</div><div class="value">'+companies.length+'</div><div class="stat-foot">Platform tenants</div></div>' +
+    '<div class="stat"><div class="label">Customer concentration</div><div class="value">'+escapeHtml(d.customerConcentration.concentration)+'</div><div class="stat-foot">HHI: '+Number(d.customerConcentration.herfindalIndex||0).toFixed(4)+'</div></div>' +
+    '<h3>Strengths</h3>' + list(d.strengths) +
+    '<h3>Weaknesses</h3>' + list(d.weaknesses) + '</div>';
+
+  const fin = bi.verified.financial, cust = bi.verified.customer, risk = bi.verified.risk;
+  document.getElementById('sa-bi-container').innerHTML = note +
+    '<div class="af-engine-block"><div class="section-header"><h2>Aggregate Platform Intelligence</h2></div>' +
+    '<div class="stat"><div class="label">Total recorded sales (all companies)</div><div class="value">₦'+Number(fin.revenue||0).toLocaleString('en-NG')+'</div><div class="stat-foot">Sum of platform_overview sales_by_company</div></div>' +
+    '<div class="stat"><div class="label">Companies with sales</div><div class="value">'+sales.length+'</div><div class="stat-foot">Of '+companies.length+' registered</div></div>' +
+    '<div class="stat"><div class="label">Average per company</div><div class="value">₦'+Number(fin.averageTransactionValue||0).toLocaleString('en-NG')+'</div><div class="stat-foot">Recorded sales / companies with sales</div></div>' +
+    '<div class="stat"><div class="label">Company sales concentration</div><div class="value">'+escapeHtml(risk.revenueConcentration.concentration)+'</div><div class="stat-foot">HHI: '+Number(risk.revenueConcentration.herfindalIndex||0).toFixed(4)+'</div></div>' +
+    '<div class="stat"><div class="label">Data gaps</div><div class="value">'+(fin.gaps.concat(cust.gaps).map(escapeHtml).join(', ')||'None')+'</div><div class="stat-foot">Company-level products, customers and expenses unavailable under RLS</div></div></div>';
+
+  const gsHtml = note +
+    '<div class="af-engine-block"><div class="section-header"><h2>Platform Growth Strategy</h2></div>' +
+    '<h3>Situation</h3>' + list(gs.situation.strengths.concat(gs.situation.weaknesses)) +
+    '<h3>Identified problems</h3>' + list(Object.values(gs.problems).flat()) +
+    '<h3>Established opportunities</h3>' + list(gs.opportunities.establishedOpportunities.map(o=>o.title+': '+o.evidence)) +
+    '<h3>Hypotheses requiring research</h3>' + list(gs.opportunities.hypotheses.map(o=>o.title+': '+o.evidence)) +
+    '<h3>Prioritised recommendations</h3>' + (gs.prioritisedStrategies.length
+      ? '<ol>'+gs.prioritisedStrategies.map(s=>'<li>'+escapeHtml(s.title)+' — '+escapeHtml(s.priorityExplanation)+'</li>').join('')+'</ol>'
+      : '<p class="text-muted">No established strategies from aggregate platform data; see hypotheses above.</p>') +
+    '<h3>Recommended specialist agents</h3>' + list(gs.agentRecommendations.map(a=>a.agent+': '+a.whyRecommended)) +
+    '<h3>Monitoring</h3><p class="text-muted">'+escapeHtml(gs.monitoring.strategyReassessment.schedule)+'; reassess when new platform data is available.</p></div>';
+  document.getElementById('sa-gs-container').innerHTML = gsHtml;
 }
 
 function showSection(name, fromBack){
@@ -459,7 +520,7 @@ function showSection(name, fromBack){
   // Route guards: admin and platform sections are never reachable by the
   // wrong role, even via console calls or stale nav state.
   if(session){
-    if(name==='superadmin' && session.role!=='super_admin'){ toast('Platform console is for the site owner only.'); return; }
+    if((name==='superadmin'||name==='sa-advanced-features') && session.role!=='super_admin'){ toast('Platform console is for the site owner only.'); return; }
     if((name==='dashboard'||name==='team'||name==='billing'||name==='auditoraccess'||name==='imports') && session.role!=='company_admin'){ toast(name==='dashboard'?'The dashboard is for the company admin.':'Only the company admin can open that section.'); return; }
     if(name==='auditor' && session.role!=='auditor'){ toast('The Auditor Command Center is for approved auditors — see Auditor access instead.'); return; }
   }
