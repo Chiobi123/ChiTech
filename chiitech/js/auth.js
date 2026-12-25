@@ -869,6 +869,7 @@ const SECTION_ACCESS = {
   audit: 'audit',
   growth: 'analytics',
   'advanced-features': null,
+  'sa-advanced-features': 'super_admin_only',
   team: 'admin',
   billing: 'admin',
   auditoraccess: 'admin',
@@ -881,7 +882,9 @@ function applyAccessControl(){
   document.querySelectorAll('[data-nav]').forEach(el=>{
     const dept = SECTION_ACCESS[el.dataset.nav];
     let allowed;
-    if(dept==='auditor_only'){
+    if(dept==='super_admin_only'){
+      allowed = session.role==='super_admin';
+    } else if(dept==='auditor_only'){
       allowed = session.role==='auditor';
     } else if(session.role==='auditor'){
       // An auditor session can only ever see its own Command Center —
