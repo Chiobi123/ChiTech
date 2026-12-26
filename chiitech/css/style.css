@@ -131,6 +131,8 @@ tr:hover .badge{ transform:translateY(-1px); }
   flex-direction:column;
   position:fixed;
   top:0;bottom:0;left:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
 }
 .brand{
   font-weight:700;
@@ -532,6 +534,8 @@ tbody tr:hover{background:var(--surface-2);}
 .ti-building-bank::before{content:"\1F3E6";}
 .ti-layout-dashboard::before{content:"\25A6";}
 .ti-box::before{content:"\1F4E6";}
+.ti-settings::before{content:"⚙";}
+.ti-logout::before{content:"↪";}
 
 /* ---------- Auth screen: two-panel fintech layout ----------
    Left panel states what ChiiTech is — audit-grade financial operations
@@ -1872,7 +1876,53 @@ body.light{animation:themeIn .3s ease both;}
 html[data-theme="light"] .theme-toggle .theme-icon-sun{display:none;}
 html[data-theme="light"] .theme-toggle .theme-icon-moon{display:inline-block;}
 #login-screen .theme-toggle{position:fixed;top:18px;right:22px;z-index:95;}
-.mobile-topbar .theme-toggle{margin-left:auto;width:38px;height:38px;}
+.mobile-topbar-actions{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.mobile-topbar .theme-toggle{width:38px;height:38px;}
+.settings-toggle{
+  width:40px;height:40px;border-radius:12px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--text);display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:18px;transition:transform .12s ease,border-color .15s ease,background .15s ease;
+}
+.settings-toggle:hover{transform:translateY(-1px);border-color:var(--neon);background:rgba(32,201,151,.08);color:var(--neon);}
+.settings-toggle:focus-visible{outline:2px solid #62E3B9;outline-offset:2px;}
+.desktop-settings-toggle{
+  display:none;position:fixed;top:16px;right:20px;z-index:80;
+  width:42px;height:42px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);
+}
+@media (min-width:901px){
+  .desktop-settings-toggle{display:inline-flex;}
+}
+.settings-panel{
+  position:fixed;top:68px;right:16px;width:min(320px, calc(100vw - 24px));
+  background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  box-shadow:0 16px 40px rgba(0,0,0,.28);z-index:120;padding:16px;
+}
+.settings-panel.hidden{display:none !important;}
+.settings-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;}
+.settings-panel-title{font-size:15px;font-weight:700;color:var(--text);}
+.settings-panel-sub{font-size:11.5px;color:var(--muted);margin-top:2px;word-break:break-word;}
+.settings-close{
+  width:32px;height:32px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);
+  color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;
+}
+.settings-close:hover{color:var(--text);border-color:var(--neon);}
+.settings-group{margin-bottom:12px;}
+.settings-label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600;letter-spacing:.2px;}
+.settings-select{
+  width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--text);font-size:13px;
+}
+.settings-select:focus{outline:none;border-color:var(--neon);box-shadow:0 0 0 3px rgba(32,201,151,.10);}
+.settings-actions{margin-top:14px;margin-bottom:0;padding-top:12px;border-top:1px solid var(--border);}
+.settings-signout-btn{justify-content:center;gap:8px;color:#ff8a8a;border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.06);}
+.settings-signout-btn:hover{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.55);color:#ffb0b0;}
+@media (max-width:900px){
+  .desktop-settings-toggle{display:none !important;}
+  .settings-panel{top:64px;right:10px;width:min(320px, calc(100vw - 20px));}
+}
+@media (max-width:420px){
+  .settings-panel{left:10px;right:10px;width:auto;}
+}
 .sidebar-foot .theme-toggle{margin-bottom:10px;}
 @media(max-width:900px){
   #login-screen .theme-toggle{top:12px;right:14px;}

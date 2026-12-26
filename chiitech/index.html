@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261225e">
+<link rel="stylesheet" href="css/style.css?v=20261226a">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -132,18 +132,18 @@
 
     <!-- SIGN IN (the only main view — no codes, roles or setup here) -->
     <div id="auth-view-signin" class="auth-pane active">
-      <div class="field"><label>Email</label><input id="login-email" type="text" placeholder="you@business.com"></div>
-      <div class="field"><label>Password</label><input id="login-pass" type="password" placeholder="Your password"></div>
-      <button class="btn btn-primary btn-block" id="login-btn" onclick="login()">Sign in</button>
-      <p style="margin-top:10px;"><a href="#" onclick="showAuthView('forgot');return false;">Forgot password?</a></p>
+      <div class="field"><label data-i18n="email">Email</label><input id="login-email" type="text" placeholder="you@business.com"></div>
+      <div class="field"><label data-i18n="password">Password</label><input id="login-pass" type="password" placeholder="Your password"></div>
+      <button class="btn btn-primary btn-block" id="login-btn" onclick="login()" data-i18n="sign_in">Sign in</button>
+      <p style="margin-top:10px;"><a href="#" onclick="showAuthView('forgot');return false;"><span data-i18n="forgot_password">Forgot password?</span></a></p>
       <div class="or-divider"><span>OR</span></div>
       <button class="btn btn-block btn-google" onclick="loginWithGoogle()">
         <svg class="g-icon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-        Continue with Google
+        <span data-i18n="continue_google">Continue with Google</span>
       </button>
-      <button type="button" class="btn btn-block" id="signup-btn" style="margin-top:10px;" onclick="showAuthView('register');return false;">Create account</button>
+      <button type="button" class="btn btn-block" id="signup-btn" style="margin-top:10px;" onclick="showAuthView('register');return false;" data-i18n="create_account">Create account</button>
       <p class="text-muted" style="font-size:12px;margin-top:14px;text-align:center;">
-        Don&apos;t have an account? <a href="#" onclick="showAuthView('register');return false;">Create account</a>
+        Don&apos;t have an account? <a href="#" onclick="showAuthView('register');return false;" data-i18n="create_account">Create account</a>
       </p>
       <p class="text-muted" style="font-size:11.5px;margin-top:6px;text-align:center;">
         <a href="#" onclick="showAuthView('worker');return false;">Worker sign in</a>
@@ -181,8 +181,8 @@
       <div id="oauth-role-owner" class="oauth-step hidden">
         <a class="oauth-back" href="#" onclick="showOAuthRoleChooser();return false;">← Choose a different role</a>
         <div class="oauth-step-note">You are creating a new company workspace. This Google account will become its company administrator.</div>
-        <div class="field"><label>Company name</label><input id="oauth-company" placeholder="e.g. Adaeze Fashion House" autocomplete="organization"></div>
-        <div class="field"><label>Your name</label><input id="oauth-name" placeholder="Your full name" autocomplete="name"></div>
+        <div class="field"><label data-i18n="company_name">Company name</label><input id="oauth-company" placeholder="e.g. Adaeze Fashion House" autocomplete="organization"></div>
+        <div class="field"><label data-i18n="your_name">Your name</label><input id="oauth-name" placeholder="Your full name" autocomplete="name"></div>
         <button class="btn btn-primary btn-block" onclick="registerCompanyWithOAuth()">Create my business workspace</button>
       </div>
       <div id="oauth-role-worker" class="oauth-step hidden">
@@ -207,8 +207,8 @@
 
     <!-- CREATE ACCOUNT (new business owner) -->
     <div id="auth-view-register" class="auth-pane">
-      <div class="field"><label>Company name</label><input id="reg-company" placeholder="e.g. Adaeze Fashion House"></div>
-      <div class="field"><label>Your name</label><input id="reg-name" placeholder="e.g. Adaeze Okafor"></div>
+      <div class="field"><label data-i18n="company_name">Company name</label><input id="reg-company" placeholder="e.g. Adaeze Fashion House"></div>
+      <div class="field"><label data-i18n="your_name">Your name</label><input id="reg-name" placeholder="e.g. Adaeze Okafor"></div>
       <div class="field"><label>Email</label><input id="reg-email" type="text" placeholder="you@business.com"></div>
       <div class="field"><label>Password</label><input id="reg-password" type="password" minlength="8" placeholder="8+ characters"></div>
       <label class="dept-check auth-consent"><input type="checkbox" id="reg-consent" required aria-required="true"> I accept the <a href="#" onclick="showLegal('terms');return false;">Terms</a> &amp; <a href="#" onclick="showLegal('privacy');return false;">Privacy Policy</a></label>
@@ -221,7 +221,7 @@
       <div class="forgot-title">You have a place to sign in — approval pending</div>
       <p class="text-muted" style="font-size:12px;" id="waiting-text">Your account is created. Ask your company admin to assign your access and approve you, then sign in again here.</p>
       <button class="btn btn-primary btn-block" onclick="showAuthView('signin')">Back to sign in</button>
-      <p style="margin-top:14px;"><a href="#" onclick="logout();return false;">Sign out</a></p>
+      <p style="margin-top:14px;"><a href="#" onclick="logout();return false;" data-i18n="sign_out">Sign out</a></p>
     </div>
 
     <!-- WORKER SIGN IN (returning team members) -->
@@ -230,10 +230,10 @@
         For team members whose company admin has already approved them.
         First time here? Accept your invitation under “Have a worker invitation?” on the sign-in screen.
       </p>
-      <div class="field"><label>Work email</label><input id="login-worker-email" type="text" placeholder="you@business.com"></div>
+      <div class="field"><label data-i18n="email">Work email</label><input id="login-worker-email" type="text" placeholder="you@business.com"></div>
       <div class="field"><label>Password</label><input id="login-worker-pass" type="password" placeholder="Your password"></div>
       <button class="btn btn-primary btn-block" onclick="loginAsWorker()">Sign in as worker</button>
-      <button class="btn btn-block" style="margin-top:8px;" onclick="loginWithGoogle()">Continue with Google</button>
+      <button class="btn btn-block" style="margin-top:8px;" onclick="loginWithGoogle()"><span data-i18n="continue_google">Continue with Google</span></button>
       <p style="margin-top:14px;"><a href="#" onclick="showAuthView('signin');return false;">&larr; Back to sign in</a></p>
     </div>
 
@@ -245,7 +245,7 @@
       </p>
       <div class="field"><label>Invitation token</label><input id="join-worker-token" placeholder="Paste the token from your invitation"></div>
       <div class="field"><label>Full name</label><input id="join-worker-name" placeholder="e.g. Ifeoma Balogun"></div>
-      <div class="field"><label>Work email</label><input id="join-worker-email" type="text" placeholder="you@business.com"></div>
+      <div class="field"><label data-i18n="email">Work email</label><input id="join-worker-email" type="text" placeholder="you@business.com"></div>
       <div class="field"><label>Password</label><input id="join-worker-pass" type="password" placeholder="Choose a password"></div>
       <button class="btn btn-primary btn-block" onclick="joinAsWorker()">Create my account</button>
       <p style="margin-top:14px;"><a href="#" onclick="showAuthView('signin');return false;">&larr; Back to sign in</a></p>
@@ -414,7 +414,7 @@
       <p class="text-muted" style="font-size:11px;">Last updated: 17 November 2026</p>
       <p>The current ChiiTech browser client stores its sign-in session and short-lived login-throttling information in browser <code>sessionStorage</code>. These items are scoped to the browser tab/session and are not used as advertising trackers. Business records are loaded from the ChiiTech backend rather than being treated as a permanent local browser database.</p>
       <h3>Third-party sign-in</h3>
-      <p>If you choose Continue with Google, Google may use its own cookies or browser storage on Google's pages to complete authentication. Those technologies are controlled by Google and are subject to Google's privacy and cookie notices.</p>
+      <p>If you choose <span data-i18n="continue_google">Continue with Google</span>, Google may use its own cookies or browser storage on Google's pages to complete authentication. Those technologies are controlled by Google and are subject to Google's privacy and cookie notices.</p>
       <h3>AI and external services</h3>
       <p>When you use AI-powered features, relevant questions, selected figures or staged import data are sent to the configured AI provider to generate the requested response. This transfer is described in the Privacy Policy. ChiiTech does not currently describe or rely on advertising-tracking cookies.</p>
       <h3>Managing storage</h3>
@@ -446,10 +446,49 @@
   <div class="mobile-topbar">
     <div class="hamburger" onclick="toggleMobileMenu()" role="button" tabindex="0" aria-label="Open navigation menu" onkeydown="if(event.key==='Enter'||event.key===' '){toggleMobileMenu()}"><i class="ti ti-menu-2" aria-hidden="true"></i></div>
     <div class="brand brand-hover" role="button" tabindex="0" aria-label="Go to home page" onclick="goHome()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome()}"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
-    <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
-      <span class="theme-icon theme-icon-sun" aria-hidden="true">&#9728;</span>
-      <span class="theme-icon theme-icon-moon" aria-hidden="true">&#9790;</span>
-    </button>
+    <div class="mobile-topbar-actions">
+      <button type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
+        <span class="theme-icon theme-icon-sun" aria-hidden="true">&#9728;</span>
+        <span class="theme-icon theme-icon-moon" aria-hidden="true">&#9790;</span>
+      </button>
+      <button type="button" class="settings-toggle" onclick="toggleSettingsPanel()" aria-label="Open settings" title="Settings" aria-expanded="false" id="settings-toggle-btn"><i class="ti ti-settings" aria-hidden="true"></i></button>
+    </div>
+  </div>
+  <button type="button" class="settings-toggle desktop-settings-toggle" onclick="toggleSettingsPanel()" aria-label="Open settings" title="Settings" aria-expanded="false" id="settings-toggle-btn-desktop"><i class="ti ti-settings" aria-hidden="true"></i></button>
+  <div id="settings-panel" class="settings-panel hidden" role="dialog" aria-label="Settings">
+    <div class="settings-panel-head">
+      <div>
+        <div class="settings-panel-title" data-i18n="settings">Settings</div>
+        <div class="settings-panel-sub" id="settings-account-label" data-i18n="account_settings">Account settings</div>
+      </div>
+      <button type="button" class="settings-close" onclick="toggleSettingsPanel(false)" aria-label="Close settings"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="settings-group">
+      <label class="settings-label" for="setting-language" data-i18n="language">Language</label>
+      <select id="setting-language" class="settings-select" onchange="saveAppSetting('language', this.value)">
+        <option value="en">English</option>
+        <option value="fr">Français</option>
+        <option value="es">Español</option>
+        <option value="pt">Português</option>
+        <option value="ar">العربية</option>
+      </select>
+    </div>
+    <div class="settings-group">
+      <label class="settings-label" for="setting-country" data-i18n="country">Country</label>
+      <select id="setting-country" class="settings-select" onchange="saveAppSetting('country', this.value)">
+        <option value="NG">Nigeria</option>
+        <option value="GH">Ghana</option>
+        <option value="KE">Kenya</option>
+        <option value="ZA">South Africa</option>
+        <option value="US">United States</option>
+        <option value="GB">United Kingdom</option>
+        <option value="CA">Canada</option>
+        <option value="OTHER">Other</option>
+      </select>
+    </div>
+    <div class="settings-group settings-actions">
+      <button type="button" class="btn btn-block settings-signout-btn" onclick="logout(); toggleSettingsPanel(false); return false;"><i class="ti ti-logout" aria-hidden="true"></i> <span data-i18n="sign_out">Sign out</span></button>
+    </div>
   </div>
   <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleMobileMenu(false)"></div>
 
@@ -457,21 +496,21 @@
     <div class="brand brand-hover" role="button" tabindex="0" aria-label="Go to home page" onclick="goHome()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome()}"><span class="brand-short">CT</span><span class="brand-full">ChiiTech</span></div>
     <div class="brand-sub" id="sidebar-sub">Business &amp; audit console</div>
 
-    <div class="nav-link active" data-nav="dashboard" data-target="dashboard"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span>Dashboard</div>
-    <div class="nav-link" data-nav="sales" data-target="sales"><span class="nav-icon"><i class="ti ti-receipt"></i></span>Sales</div>
-    <div class="nav-link" data-nav="products" data-target="products"><span class="nav-icon"><i class="ti ti-box"></i></span>Products</div>
-    <div class="nav-link" data-nav="customers" data-target="customers"><span class="nav-icon"><i class="ti ti-users"></i></span>Customers</div>
-    <div class="nav-link" data-nav="orders" data-target="orders"><span class="nav-icon"><i class="ti ti-truck"></i></span>Orders</div>
-    <div class="nav-link" data-nav="expenses" data-target="expenses"><span class="nav-icon"><i class="ti ti-wallet"></i></span>Expenses</div>
-    <div class="nav-link" data-nav="tax" data-target="tax"><span class="nav-icon"><i class="ti ti-receipt-tax"></i></span>Tax analysis</div>
-    <div class="nav-link" data-nav="audit" data-target="audit"><span class="nav-icon"><i class="ti ti-shield-check"></i></span>Audit trail</div>
-    <div class="nav-link" data-nav="growth" data-target="growth"><span class="nav-icon"><i class="ti ti-trending-up"></i></span>Growth engine</div>
-    <div class="nav-link" data-nav="advanced-features" data-target="advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>Advanced Features</div>
-    <div class="nav-link hidden" data-nav="sa-advanced-features" data-target="sa-advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span>Advanced Features</div>
-    <div class="nav-link" data-nav="ai" data-target="ai"><span class="nav-icon"><i class="ti ti-robot"></i></span>AI assistant</div>
-    <div class="nav-link" data-nav="team" data-target="team"><span class="nav-icon"><i class="ti ti-users-group"></i></span>Team &amp; departments</div>
-    <div class="nav-link" data-nav="billing" data-target="billing"><span class="nav-icon"><i class="ti ti-credit-card"></i></span>Billing &amp; payouts</div>
-    <div class="nav-link" data-nav="auditoraccess" data-target="auditoraccess"><span class="nav-icon"><i class="ti ti-user-search"></i></span>Auditor access</div>
+    <div class="nav-link active" data-nav="dashboard" data-target="dashboard"><span class="nav-icon"><i class="ti ti-layout-dashboard"></i></span><span data-i18n="dashboard">Dashboard</span></div>
+    <div class="nav-link" data-nav="sales" data-target="sales"><span class="nav-icon"><i class="ti ti-receipt"></i></span><span data-i18n="sales">Sales</span></div>
+    <div class="nav-link" data-nav="products" data-target="products"><span class="nav-icon"><i class="ti ti-box"></i></span><span data-i18n="products">Products</span></div>
+    <div class="nav-link" data-nav="customers" data-target="customers"><span class="nav-icon"><i class="ti ti-users"></i></span><span data-i18n="customers">Customers</span></div>
+    <div class="nav-link" data-nav="orders" data-target="orders"><span class="nav-icon"><i class="ti ti-truck"></i></span><span data-i18n="orders">Orders</span></div>
+    <div class="nav-link" data-nav="expenses" data-target="expenses"><span class="nav-icon"><i class="ti ti-wallet"></i></span><span data-i18n="expenses">Expenses</span></div>
+    <div class="nav-link" data-nav="tax" data-target="tax"><span class="nav-icon"><i class="ti ti-receipt-tax"></i></span><span data-i18n="tax_analysis">Tax analysis</span></div>
+    <div class="nav-link" data-nav="audit" data-target="audit"><span class="nav-icon"><i class="ti ti-shield-check"></i></span><span data-i18n="audit_trail">Audit trail</span></div>
+    <div class="nav-link" data-nav="growth" data-target="growth"><span class="nav-icon"><i class="ti ti-trending-up"></i></span><span data-i18n="growth_engine">Growth engine</span></div>
+    <div class="nav-link" data-nav="advanced-features" data-target="advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span><span data-i18n="advanced_features">Advanced Features</span></div>
+    <div class="nav-link hidden" data-nav="sa-advanced-features" data-target="sa-advanced-features"><span class="nav-icon"><i class="ti ti-sparkles"></i></span><span data-i18n="advanced_features">Advanced Features</span></div>
+    <div class="nav-link" data-nav="ai" data-target="ai"><span class="nav-icon"><i class="ti ti-robot"></i></span><span data-i18n="ai_assistant">AI assistant</span></div>
+    <div class="nav-link" data-nav="team" data-target="team"><span class="nav-icon"><i class="ti ti-users-group"></i></span><span data-i18n="team">Team</span> &amp; departments</div>
+    <div class="nav-link" data-nav="billing" data-target="billing"><span class="nav-icon"><i class="ti ti-credit-card"></i></span><span data-i18n="billing">Billing</span> &amp; payouts</div>
+    <div class="nav-link" data-nav="auditoraccess" data-target="auditoraccess"><span class="nav-icon"><i class="ti ti-user-search"></i></span><span data-i18n="auditor_access">Auditor access</span></div>
     <div class="nav-link" data-nav="imports" data-target="imports"><span class="nav-icon"><i class="ti ti-file-import"></i></span>Import &amp; analysis</div>
     <div class="nav-link" data-nav="auditor" data-target="auditor"><span class="nav-icon"><i class="ti ti-shield-lock"></i></span>Auditor Command Center</div>
 
@@ -1598,12 +1637,12 @@
   </main>
 
   <nav class="mobile-nav">
-    <div class="nav-item active" data-nav="dashboard" data-target="dashboard"><i class="ti ti-layout-dashboard"></i>Home</div>
-    <div class="nav-item" data-nav="sales" data-target="sales"><i class="ti ti-receipt"></i>Sales</div>
-    <div class="nav-item" data-nav="audit" data-target="audit"><i class="ti ti-shield-check"></i>Audit</div>
-    <div class="nav-item" data-nav="growth" data-target="growth"><i class="ti ti-trending-up"></i>Growth</div>
-    <div class="nav-item" data-nav="advanced-features" data-target="advanced-features"><i class="ti ti-sparkles"></i>Features</div>
-    <div class="nav-item" data-nav="ai" data-target="ai"><i class="ti ti-robot"></i>AI</div>
+    <div class="nav-item active" data-nav="dashboard" data-target="dashboard"><i class="ti ti-layout-dashboard"></i><span data-i18n="home">Home</span></div>
+    <div class="nav-item" data-nav="sales" data-target="sales"><i class="ti ti-receipt"></i><span data-i18n="sales">Sales</span></div>
+    <div class="nav-item" data-nav="audit" data-target="audit"><i class="ti ti-shield-check"></i><span data-i18n="audit">Audit</span></div>
+    <div class="nav-item" data-nav="growth" data-target="growth"><i class="ti ti-trending-up"></i><span data-i18n="growth">Growth</span></div>
+    <div class="nav-item" data-nav="advanced-features" data-target="advanced-features"><i class="ti ti-sparkles"></i><span data-i18n="features">Features</span></div>
+    <div class="nav-item" data-nav="ai" data-target="ai"><i class="ti ti-robot"></i><span data-i18n="ai">AI</span></div>
   </nav>
 
 </div>
@@ -1625,15 +1664,15 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261225e"></script>
-<script defer src="js/data.js?v=20261225e"></script>
-<script defer src="js/auth.js?v=20261225e"></script>
-<script defer src="js/imports.js?v=20261225e"></script>
-<script defer src="js/charts.js?v=20261225e"></script>
-<script defer src="js/health-gauge.js?v=20261225e"></script>
-<script defer src="js/discovery.js?v=20261225e"></script>
-<script defer src="js/bi-engine.js?v=20261225e"></script>
-<script defer src="js/growth-strategy-engine.js?v=20261225e"></script>
-<script defer src="js/app.js?v=20261225e"></script>
+<script defer src="js/supabase-config.js?v=20261226a"></script>
+<script defer src="js/data.js?v=20261226a"></script>
+<script defer src="js/auth.js?v=20261226a"></script>
+<script defer src="js/imports.js?v=20261226a"></script>
+<script defer src="js/charts.js?v=20261226a"></script>
+<script defer src="js/health-gauge.js?v=20261226a"></script>
+<script defer src="js/discovery.js?v=20261226a"></script>
+<script defer src="js/bi-engine.js?v=20261226a"></script>
+<script defer src="js/growth-strategy-engine.js?v=20261226a"></script>
+<script defer src="js/app.js?v=20261226a"></script>
 </body>
 </html>

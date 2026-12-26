@@ -114,6 +114,7 @@ function setDashboardRange(days){
 
 /* ---------------- boot ---------------- */
 window.addEventListener('DOMContentLoaded', async () => {
+  loadAppSettings();
   session = loadSession();
   document.querySelectorAll('[data-target]').forEach(el=>{
     el.addEventListener('click', ()=> showSection(el.dataset.target));
@@ -570,7 +571,158 @@ function toggleMobileMenu(force){
   const open = typeof force==='boolean' ? force : !sidebar.classList.contains('mobile-open');
   sidebar.classList.toggle('mobile-open', open);
   backdrop.classList.toggle('show', open);
+  if(open) toggleSettingsPanel(false);
 }
+
+function toggleSettingsPanel(force){
+  const panel = document.getElementById('settings-panel');
+  if(!panel) return;
+  const open = typeof force==='boolean' ? force : panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !open);
+  document.querySelectorAll('#settings-toggle-btn, #settings-toggle-btn-desktop').forEach(btn=>{
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  if(open){
+    loadAppSettings();
+    const label = document.getElementById('settings-account-label');
+    if(label){
+      const who = (typeof session!=='undefined' && session && session.email) ? session.email : 'Account settings';
+      label.textContent = who;
+    }
+  }
+}
+
+const I18N = {
+  en: { settings:'Settings', account_settings:'Account settings', language:'Language', country:'Country', sign_out:'Sign out',
+    dashboard:'Dashboard', sales:'Sales', products:'Products', customers:'Customers', orders:'Orders', expenses:'Expenses',
+    tax_analysis:'Tax analysis', audit_trail:'Audit trail', growth_engine:'Growth engine', advanced_features:'Advanced Features',
+    ai_assistant:'AI assistant', team:'Team', billing:'Billing', auditor_access:'Auditor access', imports:'Imports', super_admin:'Super admin',
+    sign_in:'Sign in', create_account:'Create account', forgot_password:'Forgot password?', continue_google:'Continue with Google',
+    email:'Email', password:'Password', company_name:'Company name', your_name:'Your name',
+    home:'Home', audit:'Audit', growth:'Growth', features:'Features', ai:'AI',
+    save:'Save', cancel:'Cancel', close:'Close', search:'Search', loading:'Loading...',
+    welcome:'Welcome back', overview:'Overview', settings_saved:'Settings saved', sign_in_workspace:'Sign in to your workspace' },
+  fr: { settings:'Paramètres', account_settings:'Paramètres du compte', language:'Langue', country:'Pays', sign_out:'Se déconnecter',
+    dashboard:'Tableau de bord', sales:'Ventes', products:'Produits', customers:'Clients', orders:'Commandes', expenses:'Dépenses',
+    tax_analysis:'Analyse fiscale', audit_trail:"Piste d'audit", growth_engine:'Moteur de croissance', advanced_features:'Fonctionnalités avancées',
+    ai_assistant:'Assistant IA', team:'Équipe', billing:'Facturation', auditor_access:'Accès auditeur', imports:'Importations', super_admin:'Super admin',
+    sign_in:'Se connecter', create_account:'Créer un compte', forgot_password:'Mot de passe oublié ?', continue_google:'Continuer avec Google',
+    email:'E-mail', password:'Mot de passe', company_name:"Nom de l'entreprise", your_name:'Votre nom',
+    home:'Accueil', audit:'Audit', growth:'Croissance', features:'Fonctions', ai:'IA',
+    save:'Enregistrer', cancel:'Annuler', close:'Fermer', search:'Rechercher', loading:'Chargement...',
+    welcome:'Bon retour', overview:'Aperçu', settings_saved:'Paramètres enregistrés', sign_in_workspace:'Connectez-vous à votre espace' },
+  es: { settings:'Configuración', account_settings:'Configuración de la cuenta', language:'Idioma', country:'País', sign_out:'Cerrar sesión',
+    dashboard:'Panel', sales:'Ventas', products:'Productos', customers:'Clientes', orders:'Pedidos', expenses:'Gastos',
+    tax_analysis:'Análisis fiscal', audit_trail:'Registro de auditoría', growth_engine:'Motor de crecimiento', advanced_features:'Funciones avanzadas',
+    ai_assistant:'Asistente IA', team:'Equipo', billing:'Facturación', auditor_access:'Acceso de auditor', imports:'Importaciones', super_admin:'Super admin',
+    sign_in:'Iniciar sesión', create_account:'Crear cuenta', forgot_password:'¿Olvidaste tu contraseña?', continue_google:'Continuar con Google',
+    email:'Correo electrónico', password:'Contraseña', company_name:'Nombre de la empresa', your_name:'Tu nombre',
+    home:'Inicio', audit:'Auditoría', growth:'Crecimiento', features:'Funciones', ai:'IA',
+    save:'Guardar', cancel:'Cancelar', close:'Cerrar', search:'Buscar', loading:'Cargando...',
+    welcome:'Bienvenido de nuevo', overview:'Resumen', settings_saved:'Configuración guardada', sign_in_workspace:'Inicia sesión en tu espacio' },
+  pt: { settings:'Configurações', account_settings:'Configurações da conta', language:'Idioma', country:'País', sign_out:'Sair',
+    dashboard:'Painel', sales:'Vendas', products:'Produtos', customers:'Clientes', orders:'Pedidos', expenses:'Despesas',
+    tax_analysis:'Análise fiscal', audit_trail:'Trilha de auditoria', growth_engine:'Motor de crescimento', advanced_features:'Recursos avançados',
+    ai_assistant:'Assistente de IA', team:'Equipe', billing:'Cobrança', auditor_access:'Acesso do auditor', imports:'Importações', super_admin:'Super admin',
+    sign_in:'Entrar', create_account:'Criar conta', forgot_password:'Esqueceu a senha?', continue_google:'Continuar com Google',
+    email:'E-mail', password:'Senha', company_name:'Nome da empresa', your_name:'Seu nome',
+    home:'Início', audit:'Auditoria', growth:'Crescimento', features:'Recursos', ai:'IA',
+    save:'Salvar', cancel:'Cancelar', close:'Fechar', search:'Pesquisar', loading:'Carregando...',
+    welcome:'Bem-vindo de volta', overview:'Visão geral', settings_saved:'Configurações salvas', sign_in_workspace:'Entre no seu espaço de trabalho' },
+  ar: { settings:'الإعدادات', account_settings:'إعدادات الحساب', language:'اللغة', country:'البلد', sign_out:'تسجيل الخروج',
+    dashboard:'لوحة التحكم', sales:'المبيعات', products:'المنتجات', customers:'العملاء', orders:'الطلبات', expenses:'المصروفات',
+    tax_analysis:'التحليل الضريبي', audit_trail:'سجل التدقيق', growth_engine:'محرك النمو', advanced_features:'ميزات متقدمة',
+    ai_assistant:'مساعد الذكاء الاصطناعي', team:'الفريق', billing:'الفوترة', auditor_access:'وصول المدقق', imports:'الاستيراد', super_admin:'المشرف الأعلى',
+    sign_in:'تسجيل الدخول', create_account:'إنشاء حساب', forgot_password:'هل نسيت كلمة المرور؟', continue_google:'المتابعة باستخدام Google',
+    email:'البريد الإلكتروني', password:'كلمة المرور', company_name:'اسم الشركة', your_name:'اسمك',
+    home:'الرئيسية', audit:'التدقيق', growth:'النمو', features:'الميزات', ai:'الذكاء',
+    save:'حفظ', cancel:'إلغاء', close:'إغلاق', search:'بحث', loading:'جار التحميل...',
+    welcome:'مرحبًا بعودتك', overview:'نظرة عامة', settings_saved:'تم حفظ الإعدادات', sign_in_workspace:'سجّل الدخول إلى مساحة العمل' }
+};
+
+function t(key){
+  const lang = (document.documentElement.lang || 'en').toLowerCase();
+  return (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || key;
+}
+
+function applyLanguage(lang){
+  const l = I18N[lang] ? lang : 'en';
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+  document.body.classList.toggle('rtl', l === 'ar');
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    const val = (I18N[l] && I18N[l][k]) || (I18N.en && I18N.en[k]);
+    if(!val) return;
+    const attr = el.getAttribute('data-i18n-attr');
+    if(attr){ el.setAttribute(attr, val); return; }
+    if(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'){
+      if(el.hasAttribute('placeholder')) el.placeholder = val;
+    } else {
+      const icon = el.querySelector('.nav-icon');
+      if(icon){
+        // keep icon, replace trailing text
+        let replaced = false;
+        for(let i = el.childNodes.length - 1; i >= 0; i--){
+          const n = el.childNodes[i];
+          if(n.nodeType === Node.TEXT_NODE && n.textContent.trim()){
+            n.textContent = ' ' + val;
+            replaced = true; break;
+          }
+        }
+        if(!replaced) el.appendChild(document.createTextNode(' ' + val));
+      } else if(el.children.length === 0){
+        el.textContent = val;
+      } else {
+        // element has children (like button with icon + text) - replace last text node
+        const textNodes = [...el.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
+        if(textNodes.length) textNodes[textNodes.length-1].textContent = ' ' + val;
+        else el.appendChild(document.createTextNode(' ' + val));
+      }
+    }
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+    const k = el.getAttribute('data-i18n-placeholder');
+    const val = (I18N[l] && I18N[l][k]) || (I18N.en && I18N.en[k]);
+    if(val) el.setAttribute('placeholder', val);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el=>{
+    const k = el.getAttribute('data-i18n-title');
+    const val = (I18N[l] && I18N[l][k]) || (I18N.en && I18N.en[k]);
+    if(val) el.setAttribute('title', val);
+  });
+}
+
+function saveAppSetting(key, value){
+  try{
+    const raw = localStorage.getItem('chiitech_app_settings');
+    const settings = raw ? JSON.parse(raw) : {};
+    settings[key] = value;
+    localStorage.setItem('chiitech_app_settings', JSON.stringify(settings));
+  }catch(_){}
+  if(key==='language'){
+    applyLanguage(value || 'en');
+    showToast((I18N[value] && I18N[value].settings_saved) || I18N.en.settings_saved, 'success');
+  }
+}
+
+function loadAppSettings(){
+  let settings = {};
+  try{ settings = JSON.parse(localStorage.getItem('chiitech_app_settings') || '{}') || {}; }catch(_){}
+  const lang = document.getElementById('setting-language');
+  const country = document.getElementById('setting-country');
+  if(lang) lang.value = settings.language || 'en';
+  if(country) country.value = settings.country || 'NG';
+  applyLanguage(settings.language || 'en');
+}
+
+document.addEventListener('click', (e)=>{
+  const panel = document.getElementById('settings-panel');
+  if(!panel || panel.classList.contains('hidden')) return;
+  if(panel.contains(e.target)) return;
+  if(e.target.closest('#settings-toggle-btn') || e.target.closest('#settings-toggle-btn-desktop')) return;
+  toggleSettingsPanel(false);
+});
 
 /* Retired: section explainers now always show in full (owner decision).
    Kept as a no-op so older cached pages calling it cannot crash. */
@@ -1872,7 +2024,12 @@ function renderBI(){
   html += `<div class="stat"><div class="label">Repeat Purchase Rate</div><div class="value" id="bi-repeat-rate">` + (biResult.verified.customer.repeatPurchaseRate * 100).toFixed(1) + `%</div><div class="stat-foot">Customers with 2+ purchases</div></div>`;
   html += `<div class="stat"><div class="label">Customer Concentration (HHI)</div><div class="value" id="bi-customer-hhi">` + biResult.verified.risk.customerConcentration.herfindalIndex.toFixed(4) + `\</div><div class="stat-foot">Lower = more fragmented</div></div>`;
   html += `<div class="stat"><div class="label">Purchase Frequency</div><div class="value" id="bi-purchase-freq">` + (sales.purchaseFrequency || 'unknown') + `\</div><div class="stat-foot">Based on total purchases / customers</div></div>`;
-  html += `<div class="stat"><div class="label">Revenue per Customer</div><div class="value" id="bi-revenue-per-customer">₦` + ((sales.revenue || 0) / Math.max(sales.totalCustomers || 1, 1)).toLocaleString('en-NG') + `\</div><div class="stat-foot">Average spending per customer</div></div>`;
+  (() => {
+    const custCount = Number(sales.totalCustomers || 0);
+    const revPerCust = custCount > 0 ? '₦' + ((sales.revenue || 0) / custCount).toLocaleString('en-NG', {maximumFractionDigits: 2}) : 'N/A';
+    const foot = custCount > 0 ? 'Average spending per customer' : 'No customer records';
+    html += `<div class="stat"><div class="label">Revenue per Customer</div><div class="value" id="bi-revenue-per-customer">` + revPerCust + `</div><div class="stat-foot">` + foot + `</div></div>`;
+  })();
   html += `<div class="section-footer">Data based on ` + (state.sales ? state.sales.length : 0) + ` sales transactions</div>`;
   html += `<\/div>`;
 
@@ -1931,9 +2088,20 @@ function renderBI(){
   // 7. PERFORMANCE INDICATORS
   const performance = biResult.verified.performance;
   html += `<div class="af-engine-block"><div class="section-header"><h2>Performance Indicators</h2></div>`;
-  html += `<div class="kpi-row"><div class="kpi"><div class="kpi-label">Total Revenue</div><div class="kpi-value" id="bi-kpi-revenue">₦` + (performance.kpis && performance.kpis.some(k=>k.name==='totalRevenue') ? performance.kpis.find(k=>k.name==='totalRevenue').value : 0).toLocaleString('en-NG') + `\</div><div class="kpi-foot">Sum of sale totals</div></div>`;
+  (() => {
+    const tr = performance.kpis && performance.kpis.find(k=>k.name==='totalRevenue');
+    const gross = tr ? Number(tr.grossSales ?? tr.value ?? 0) : 0;
+    const net = tr ? Number(tr.netSales ?? gross) : 0;
+    const vat = tr ? Number(tr.vatTotal ?? (gross-net)) : 0;
+    html += `<div class="kpi-row"><div class="kpi"><div class="kpi-label">Gross Sales (VAT-inclusive)</div><div class="kpi-value" id="bi-kpi-revenue">₦` + gross.toLocaleString('en-NG') + `</div><div class="kpi-foot">Net ₦` + net.toLocaleString('en-NG') + ` + VAT ₦` + vat.toLocaleString('en-NG') + `</div></div>`;
+  })();
   html += `<div class="kpi"><div class="kpi-label">Average Transaction Value</div><div class="kpi-value" id="bi-kpi-avg-txn">₦` + (performance.kpis && performance.kpis.some(k=>k.name==='averageTransactionValue') ? performance.kpis.find(k=>k.name==='averageTransactionValue').value : 0).toLocaleString('en-NG') + `\</div><div class="kpi-foot">Revenue / transaction count</div></div>`;
-  html += `<div class="kpi"><div class="kpi-label">Gross Margin</div><div class="kpi-value" id="bi-kpi-gm">` + (performance.kpis && performance.kpis.some(k=>k.name==='grossMargin') ? performance.kpis.find(k=>k.name==='grossMargin').value : null !== null ? performance.kpis.find(k=>k.name==='grossMargin').value : 'N/A') + `\</div><div class="kpi-foot">Revenue minus COGS</div></div>`;
+  (() => {
+    const gm = performance.kpis && performance.kpis.find(k=>k.name==='grossMargin');
+    const gmVal = gm && gm.value !== null && gm.value !== undefined ? (Math.round(gm.value * 100) / 100) + '%' : 'N/A';
+    const gmFoot = gm && gm.grossProfit !== null && gm.grossProfit !== undefined ? 'Gross profit ₦' + Number(gm.grossProfit).toLocaleString('en-NG') + ' (matched sales only)' : 'Revenue minus COGS (matched sales only)';
+    html += `<div class="kpi"><div class="kpi-label">Gross Margin</div><div class="kpi-value" id="bi-kpi-gm">` + gmVal + `</div><div class="kpi-foot">` + gmFoot + `</div></div>`;
+  })();
   html += `<div class="kpi"><div class="kpi-label">Repeat Purchase Rate</div><div class="kpi-value" id="bi-kpi-rr">` + (performance.kpis && performance.kpis.some(k=>k.name==='repeatPurchaseRate') ? Math.round(performance.kpis.find(k=>k.name==='repeatPurchaseRate').value * 100) / 100 : 0) + `%</div><div class="kpi-foot">Customers with 2+ purchases</div></div>`;
   html += `<div class="kpi"><div class="kpi-label">Customer Concentration HHI</div><div class="kpi-value" id="bi-kpi-cust-hhi">` + (performance.kpis && performance.kpis.some(k=>k.name==='customerConcentrationHHI') ? performance.kpis.find(k=>k.name==='customerConcentrationHHI').value : 0) + `\</div><div class="kpi-foot">HHI: lower = more fragmented</div></div>`;
   html += `<div class="section-footer">Each KPI includes: name, value, calculation method, relevant period, data coverage, interpretation, limitations</div>`;
@@ -2850,16 +3018,23 @@ function renderGrowthStrategy() {
   if (strategies.length > 0) {
     strategiesHtml += '<ul>';
     strategies.forEach(s => {
-      strategiesHtml += '<li><strong>' + s.title + '</strong>: ' + s.recommendedAction + ' (Resources: ' + s.requiredResources + ', Difficulty: ' + s.implementationDifficulty + ')';
+      strategiesHtml += '<li><strong>' + escapeHtml(s.title) + '</strong>: ' + escapeHtml(s.recommendedAction || '') + ' (Resources: ' + escapeHtml(s.requiredResources || 'N/A') + ', Difficulty: ' + escapeHtml(s.implementationDifficulty || 'N/A') + ')';
       if (s.successIndicators && s.successIndicators.length > 0) {
-        strategiesHtml += '<br><span class="small">Success: ' + s.successIndicators[0] + '</span>';
+        strategiesHtml += '<br><span class="small">Success: ' + escapeHtml(String(s.successIndicators[0])) + '</span>';
       }
       strategiesHtml += '</li>';
     });
     strategiesHtml += '</ul>';
+  } else if (hypotheses && hypotheses.length > 0) {
+    strategiesHtml = '<p>No confirmed strategies yet (established opportunities required). Hypotheses need validation:</p><ul>' +
+      hypotheses.map(h => '<li><strong>' + escapeHtml(h.title || 'Hypothesis') + '</strong>: ' + escapeHtml(h.recommendation || h.evidence || 'Collect more data to validate.') + '</li>').join('') + '</ul>';
   } else {
     strategiesHtml = '<p>No strategies generated with current data.</p>';
   }
+  const gaps = (discovery && discovery.verified && discovery.verified.businessIdentity && discovery.verified.businessIdentity.gaps) || [];
+  const biGaps = (bi && bi.verified && bi.verified.financialHealth && bi.verified.financialHealth.gaps) || [];
+  const allGaps = [...gaps, ...biGaps].filter(Boolean);
+  if (allGaps.length) strategiesHtml += '<div class="small" style="margin-top:8px;"><b>Data gaps:</b> ' + allGaps.slice(0,6).map(g=>escapeHtml(String(g))).join('; ') + '</div>';
   document.getElementById('gs-strategies').innerHTML = strategiesHtml;
 
   // 5. PRIORITISATION

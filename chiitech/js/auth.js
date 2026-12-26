@@ -775,6 +775,7 @@ async function logout(){
   myCompany = null;
   hideOAuthSignup();
   veilOff();
+  if(typeof toggleSettingsPanel==='function') toggleSettingsPanel(false);
   // UI first so sign-out feels instant; the server sign-out finishes behind.
   document.getElementById('app').classList.add('hidden');
   document.getElementById('login-screen').classList.remove('hidden');

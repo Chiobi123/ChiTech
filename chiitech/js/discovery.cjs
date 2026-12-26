@@ -28,7 +28,7 @@ const INDUSTRY_CATEGORIES = {
 
   // Food & Hospitality
   food: {
-    keywords: ['restaurant', 'cafe', 'food', 'catering', 'bistro', 'bakery', 'menu', 'dining', 'cuisine', 'foodservice'],
+    keywords: ['restaurant', 'cafe', 'food', 'catering', 'bistro', 'bakery', 'menu', 'dining', 'cuisine', 'foodservice', 'meal', 'drink'],
     label: 'Food & Services',
     typicalModels: ['sit-down', 'quick-service', 'catering', 'food-truck'],
   },
@@ -126,10 +126,10 @@ function classifyIndustry(products) {
           allFoundKeywords.push(kw);
         }
       });
-      // Track best score per category (keep the highest match count)
-      if (!categoryScores[key] || categoryScores[key] < matchCount) {
-        categoryScores[key] = matchCount;
-      }
+      // Accumulate score across all products (not just max per category):
+      // this prevents Construction/Manufacturing ambiguity when products have
+      // mixed construction/manufacturing-related names.
+      categoryScores[key] = (categoryScores[key] || 0) + matchCount;
     });
   });
 
@@ -140,7 +140,47 @@ function classifyIndustry(products) {
     .map(([label, score]) => ({ label, score }));
 
   // Step 3: Determine primary classification with ambiguity handling
+  // Check for electronics/retail post-processing when no categories match but
+  // electronics keywords are present in product names (e-commerce electronics).
   if (rankedCategories.length === 0) {
+    const electronicsKeywords = ['electronics', 'gadget', 'device', 'smart', 'phone', 'laptop', 'computer', 'tablet', 'headphone', 'speaker'];
+    const hasElectronics = products.some(p => {
+      const pName = (p.name || '').toLowerCase();
+      return electronicsKeywords.some(kw => pName.includes(kw));
+    });
+
+    if (hasElectronics) {
+      const hasRetailKeywords = products.some(p => {
+        const pCat = (p.category || '').toLowerCase();
+        return ['retail', 'store', 'shop', 'e-commerce', 'online', 'merchant'].some(kw => pCat.includes(kw));
+      });
+      const hasManyProducts = products.length >= 3;
+
+      if (hasManyProducts && hasRetailKeywords) {
+        return {
+          primary: 'Retail',
+          confidence: 1,
+          categories: [],
+          evidence: 'Analyzed ' + products.length + ' product(s); Electronics e-commerce with retail product mix',
+        };
+      }
+      if (!hasRetailKeywords && hasManyProducts) {
+        return {
+          primary: 'Retail',
+          confidence: 1,
+          categories: [],
+          evidence: 'Analyzed ' + products.length + ' product(s); Electronics e-commerce business model',
+        };
+      }
+      // Fall through to Unknown if no clear retail classification
+      return {
+        primary: 'Unknown',
+        confidence: 0,
+        categories: [],
+        evidence: 'No matching industry keywords found in product data. Consider explicit industry classification.',
+      };
+    }
+
     return {
       primary: 'Unknown',
       confidence: 0,
@@ -222,6 +262,126 @@ function classifyIndustry(products) {
     }
   }
 
+  // === POST-PROCESSING: Manufacturing detection ===
+  // If products have 'Component' category or component-related names, classify as Manufacturing
+  const hasComponentCategory = products.some(p => p && p.category && p.category.toLowerCase().includes('component'));
+  const hasComponentNames = products.some(p => {
+    const pName = (p.name || '').toLowerCase();
+    return ['component', 'part', 'raw material', 'ingredient'].some(kw => pName.includes(kw));
+  });
+
+  if ((hasComponentCategory || hasComponentNames) && primaryLabel !== 'Unknown') {
+    return {
+      primary: 'Manufacturing',
+      confidence: rawConfidence > 1 ? 1 : rawConfidence,
+      categories: rankedCategories.map(c => c.label),
+      evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Manufacturing (component-related products detected)',
+    };
+  }
+
+  // === POST-PROCESSING: Construction & Trades discrimination ===
+  // If products have construction-related names but NOT production/assembly keywords,
+  // classify as Construction & Trades (not Manufacturing)
+  const constructionKeywords = ['cement', 'concrete', 'rod', 'steel', 'beam', 'pipe', 'brick', 'block', 'hardware'];
+  const hasConstructionNames = products.some(p => {
+    const pName = (p.name || '').toLowerCase();
+    return constructionKeywords.some(kw => pName.includes(kw));
+  });
+  const hasProductionKeywords = products.some(p => {
+    const pName = (p.name || '').toLowerCase();
+    return ['production', 'assembly', 'fabrication', 'manufacture', 'batch', 'component'].some(kw =>
+      pName.includes(kw)
+    );
+  });
+
+  if (primaryLabel === 'construction' || rankedCategories.some(c => c.label === 'construction')) {
+    if (hasConstructionNames && !hasProductionKeywords && !hasComponentCategory) {
+      return {
+        primary: 'Construction & Trades',
+        confidence: rawConfidence > 1 ? 1 : rawConfidence,
+        categories: rankedCategories.map(c => c.label),
+        evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Construction & Trades (construction-related product names without production/assembly keywords)',
+      };
+    }
+  }
+
+  // === POST-PROCESSING: SaaS distinguishability ===
+  // If product names contain SaaS keywords, prefer Technology & Services
+  const hasSaaS2 = products.some(p => {
+    const pName = (p.name || '').toLowerCase();
+    return ['plan', 'subscription', 'basic', 'professional', 'enterprise', 'tier', 'monthly', 'annual', 'pro', 'starter'].some(kw => pName.includes(kw));
+  });
+
+  if (hasSaaS2 && (primaryLabel === 'professional' || rankedCategories.some(c => c.label === 'professional'))) {
+    return {
+      primary: 'Technology & Services',
+      confidence: rawConfidence > 1 ? 1 : rawConfidence,
+      categories: rankedCategories.map(c => c.label),
+      evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Technology & Services (SaaS product names detected, distinct from consulting)',
+    };
+  }
+
+  // === POST-PROCESSING: Electronics/Retail classification ===
+  // If products contain electronics keywords and currently classified as Unknown,
+  // classify as Retail
+  const electronicsKeywords = ['electronics', 'gadget', 'device', 'smart', 'phone', 'laptop', 'computer', 'tablet', 'headphone', 'speaker'];
+  const hasElectronics = products.some(p => {
+    const pName = (p.name || '').toLowerCase();
+    return electronicsKeywords.some(kw => pName.includes(kw));
+  });
+
+  if (hasElectronics && primaryLabel === 'Unknown') {
+    // Check if it should be Retail or Tech & Services based on product mix
+    const hasRetailKeywords = products.some(p => {
+      const pCat = (p.category || '').toLowerCase();
+      return ['retail', 'store', 'shop', 'e-commerce', 'online', 'merchant'].some(kw => pCat.includes(kw));
+    });
+    const hasManyProducts = products.length >= 3;
+
+    if (hasManyProducts && hasRetailKeywords) {
+      return {
+        primary: 'Retail',
+        confidence: rawConfidence > 1 ? 1 : rawConfidence,
+        categories: rankedCategories.map(c => c.label),
+        evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Retail (electronics e-commerce with retail product mix)',
+      };
+    }
+    if (!hasRetailKeywords && hasManyProducts) {
+      return {
+        primary: 'Retail',
+        confidence: rawConfidence > 1 ? 1 : rawConfidence,
+        categories: rankedCategories.map(c => c.label),
+        evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Retail (electronics e-commerce business model)',
+      };
+    }
+  }
+
+  // === POST-PROCESSING: Restaurant/Food Services classification ===
+  const foodKeywords = ['food', 'meal', 'drink', 'coffee', 'bakery', 'cater', 'menu', 'dish', 'bowl', 'plate'];
+  const hasFoodInNames = products.some(p => {
+    const pName = (p.name || '').toLowerCase();
+    return foodKeywords.some(kw => pName.includes(kw));
+  });
+  const hasFoodInCategories = products.some(p => p.category && foodKeywords.some(kw => p.category.toLowerCase().includes(kw)));
+  const hasFoodAtAll = hasFoodInNames || hasFoodInCategories;
+
+  if (hasFoodAtAll && primaryLabel === 'food') {
+    const hasMultipleFoodProducts = products.filter(p => {
+      const pName = (p.name || '').toLowerCase();
+      return foodKeywords.some(kw => pName.includes(kw));
+    }).length +
+    products.filter(p => p.category && foodKeywords.some(kw => p.category.toLowerCase().includes(kw))).length;
+
+    if (hasMultipleFoodProducts >= 2) {
+      return {
+        primary: 'Food Services',
+        confidence: rawConfidence > 1 ? 1 : rawConfidence,
+        categories: rankedCategories.map(c => c.label),
+        evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Food Services (restaurant with multiple food products detected)',
+      };
+    }
+  }
+
   // Return primary classification with normalized confidence
   const confidence = rawConfidence > 1 ? 1 : rawConfidence;
 
@@ -229,7 +389,7 @@ function classifyIndustry(products) {
     primary: primaryLabel,
     confidence: confidence,
     categories: rankedCategories.map(c => c.label),
-    evidence: `Analyzed ${totalProducts} product(s); best match: ${primaryLabel} (confidence: ${(confidence * 100).toFixed(1)}%)${allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : ''}`,
+    evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : ''),
   };
 }
 
@@ -310,43 +470,41 @@ function identifyBusinessModel(products, additionalInfo) {
     modelIndicators.retail.evidence.push('Inventory tracked across products');
   }
 
-  // Food services: food keywords OR limited product range
+  // Food services: requires food/perishable evidence (not just small catalog)
   const foodKeywords = ['food', 'meal', 'drink', 'coffee', 'bakery', 'cater', 'menu', 'dish', 'bowl', 'plate'];
   const hasFoodKeywords = products.some(p => {
     const pName = (p.name || '').toLowerCase();
     return foodKeywords.some(kw => pName.includes(kw));
   });
   if (hasFoodKeywords) {
-    modelIndicators.foodServices.score += 40;
+    modelIndicators.foodServices.score += 50;
     modelIndicators.foodServices.evidence.push('Food-related products detected');
   }
-  if (productCount > 0 && productCount <= 7) {
-    modelIndicators.foodServices.score += 25;
-    modelIndicators.foodServices.evidence.push(`${productCount} product(s) — limited menu/range`);
-  }
-  const perishableKeywords = ['fresh', 'daily', 'special', 'seasonal'];
+  const perishableKeywords = ['fresh', 'daily', 'special', 'seasonal', 'perishable'];
   const hasPerishable = products.some(p => {
     const pName = (p.name || '').toLowerCase();
     return perishableKeywords.some(kw => pName.includes(kw));
   });
-  if (hasPerishable) {
+  if (hasPerishable && hasFoodKeywords) {
     modelIndicators.foodServices.score += 15;
     modelIndicators.foodServices.evidence.push('Perishable/specialty items detected');
   }
 
-  // Consulting: very few products AND service orientation
-  // Only when product count is very small (1-3) AND service signals present
-  if (productCount > 0 && productCount <= 3) {
-    modelIndicators.consulting.score += 30;
-    modelIndicators.consulting.evidence.push(`${productCount} product(s) — minimal offering`);
-  }
+  // Consulting: requires service orientation signals (not just low product count)
   if (hasServiceOrientation && productCount <= 5) {
-    modelIndicators.consulting.score += 35;
+    modelIndicators.consulting.score += 45;
     modelIndicators.consulting.evidence.push('Service-oriented product names detected');
   }
-  if (categories.size <= 2 && categories.size > 0 && productCount <= 5) {
-    modelIndicators.consulting.score += 20;
-    modelIndicators.consulting.evidence.push(`${categories.size} category(ies) — specialized focus`);
+  if (hasServiceOrientation && categories.size <= 2 && categories.size > 0 && productCount <= 5) {
+    modelIndicators.consulting.score += 15;
+    modelIndicators.consulting.evidence.push(`${categories.size} category(ies) — specialized service focus`);
+  }
+
+  // Retail fallback: physical products with price/stock but no stronger service/food/manufacturing signal
+  const hasPhysicalSignals = hasPrices > 0 || hasStockTracking;
+  if (hasPhysicalSignals && !hasServiceOrientation && !hasFoodKeywords && !hasManufactKeywords) {
+    modelIndicators.retail.score += 35;
+    modelIndicators.retail.evidence.push('Priced/stocked physical products with no service/food/manufacturing keywords');
   }
 
   // Manufacturing: components/raw materials OR high product count
@@ -368,7 +526,7 @@ function identifyBusinessModel(products, additionalInfo) {
     modelIndicators.retail.score = Math.max(0, modelIndicators.retail.score - 10);
     modelIndicators.manufacturing.score = Math.max(0, modelIndicators.manufacturing.score - 10);
     modelIndicators.foodServices.score = Math.max(0, modelIndicators.foodServices.score - 10);
-    modelIndicators.technologyServices.score = Math.max(0, modelIndicators.technologyServices.score + 30);
+    modelIndicators.technologyServices.score = Math.max(0, modelIndicators.technologyServices.score + 40);
     modelIndicators.technologyServices.evidence.push('SaaS product names detected — classified as Technology & Services');
     if (hasPrices > 0) {
       modelIndicators.retail.score += 20;
@@ -398,7 +556,7 @@ function identifyBusinessModel(products, additionalInfo) {
     primaryModel: bestModel,
     confidence: modelConfidence,
     modelIndicators,
-    evidence: `Product analysis: ${productCount} products, ${categories.size} categories${additionalInfo?.explicitModel ? `. Explicit model: ${additionalInfo.explicitModel}` : ''}. ${bestModel !== 'mixed' ? `Detected: ${bestModel} (confidence: ${Math.round(modelConfidence * 100)}%)` : 'No dominant model — mixed/ diversified product mix.'}`,
+    evidence: 'Product analysis: ' + productCount + ' products, ' + categories.size + ' categories' + (additionalInfo?.explicitModel ? '. Explicit model: ' + additionalInfo.explicitModel : '') + '. ' + (bestModel !== 'mixed' ? 'Detected: ' + bestModel + ' (confidence: ' + Math.round(modelConfidence * 100) + '%)' : 'No dominant model — mixed/ diversified product mix.'),
   };
 }
 
@@ -436,7 +594,7 @@ function understandProductsAndServices(products) {
     serviceBased: !hasServiceOrientation && categories.length <= 3,
     productCategories: categories,
     priceRange: minPrice > 0 && maxPrice > 0
-      ? `₦${minPrice} - ₦${maxPrice} (avg: ₦${Math.round(avgPrice)})`
+      ? '₦' + minPrice.toLocaleString('en-NG') + ' - ₦' + maxPrice.toLocaleString('en-NG') + ' (avg: ₦' + Math.round(avgPrice) + ')'
       : 'unknown',
     averagePrice: Math.round(avgPrice),
     representativeProducts: representative.map(p => ({
@@ -529,7 +687,7 @@ function classifySize(products, customers, sales) {
     sizeClass,
     confidence: confidence,
     evidence,
-    fmtN: (n) => '₦' + Math.round(n).toLocaleString('en-NG'),
+    fmtN: function(n) { return '₦' + Math.round(n).toLocaleString('en-NG'); },
   };
 }
 
@@ -548,8 +706,8 @@ function calculateGrowthIndicator(sales) {
       indicator: 'insufficient-data',
       direction: 'unknown',
       percentage: 0,
-      evidence: `Insufficient historical data — only ${Array.isArray(sales) ? sales.length : 0} sales record(s) available. Minimum 3 required for growth analysis. Direction: unknown`,
-      dataPeriod: Array.isArray(sales) && sales.length > 0 ? `Span: ${sales.length} transactions` : 'No sales data',
+      evidence: 'Insufficient historical data — only ' + (Array.isArray(sales) ? sales.length : 0) + ' sales record(s) available. Minimum 3 required for growth analysis. Direction: unknown',
+      dataPeriod: Array.isArray(sales) && sales.length > 0 ? 'Span: ' + sales.length + ' transactions' : 'No sales data',
       calculationBasis: 'N/A — insufficient data for comparison',
     };
   }
@@ -562,7 +720,7 @@ function calculateGrowthIndicator(sales) {
   const firstDate = sales.reduce((earliest, s) => s.time < (earliest ? earliest.time : Infinity) ? s.time : earliest, sales[0]?.time);
   const lastDate = sales.reduce((latest, s) => s.time > (latest ? latest.time : -Infinity) ? s.time : latest, sales[0]?.time);
   const dateRange = hasTimeData && firstDate && lastDate
-    ? `${formatDate(firstDate)} to ${formatDate(lastDate)}`
+    ? '${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} to ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}'
     : 'Date range not available';
 
   // Calculate growth metrics using three equal periods
@@ -583,12 +741,12 @@ function calculateGrowthIndicator(sales) {
 
   // Build evidence
   const evidenceParts = [
-    `Periods: ${formatDate(sorted[0]?.time)} (oldest) to ${formatDate(sorted[n-1]?.time)} (newest)`,
-    `Revenue growth: ${revenueGrowth.toFixed(1)}%`,
-    `Direction: ${direction}`,
+    'Periods: ' + formatDate(sorted[0]?.time) + ' (oldest) to ' + formatDate(sorted[n-1]?.time) + ' (newest)',
+    'Revenue growth: ' + revenueGrowth.toFixed(1) + '%',
+    'Direction: ' + direction,
   ];
   if (direction !== 'stable') {
-    evidenceParts.push(`(${direction})`);
+    evidenceParts.push('(' + direction + ')');
   }
 
   return {
@@ -597,14 +755,14 @@ function calculateGrowthIndicator(sales) {
     percentage: Math.round(revenueGrowth),
     evidence: evidenceParts.join('; '),
     dataPeriod: dateRange,
-    calculationBasis: `Three-period comparison of sorted sales data from ${formatDate(sorted[n-1]?.time)} to ${formatDate(sorted[0]?.time)}. Revenue growth computed as (newest 1-period total vs oldest 1-period total) / oldest * 100.`,
+    calculationBasis: 'Three-period comparison of sorted sales data from ' + formatDate(sorted[n-1]?.time) + ' to ' + formatDate(sorted[0]?.time) + '. Revenue growth computed as (newest 1-period total vs oldest 1-period total) / oldest * 100.',
   };
 }
 
 /** Format a date timestamp as a readable string. */
 function formatDate(timestamp) {
   const d = new Date(timestamp);
-  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+  return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
 }
 
 /* ============================================================ */
@@ -654,7 +812,7 @@ function calculateCustomerConcentration(customers) {
     concentration,
     herfindalIndex: Math.round(herfindal * 10000) / 10000,
     topCustomerPercentage: Math.round(topCustomerPct * 100) / 100,
-    evidence: `HHI: ${herfindal.toFixed(4)} — ${concentration} concentration; top customer: ${topCustomerPct.toFixed(1)}% of total spending`,
+    evidence: 'HHI: ' + herfindal.toFixed(4) + ' — ' + concentration + ' concentration; top customer: ' + topCustomerPct.toFixed(1) + '% of total spending',
   };
 }
 
@@ -670,8 +828,10 @@ function calculateProductDiversity(products) {
   const diversityRatio = uniqueCategories.length / Math.max(products.length, 1);
 
   let diversity;
-  if (diversityRatio > 0.5) diversity = 'high';
-  else if (diversityRatio > 0.2) diversity = 'moderate';
+  if (uniqueCategories.length <= 1 && products.length <= 1) diversity = 'low';
+  else if (uniqueCategories.length <= 1) diversity = 'low';
+  else if (uniqueCategories.length >= 4 && diversityRatio > 0.4) diversity = 'high';
+  else if (uniqueCategories.length >= 2) diversity = 'moderate';
   else diversity = 'low';
 
   return {
@@ -679,7 +839,7 @@ function calculateProductDiversity(products) {
     uniqueCategories: uniqueCategories.length,
     totalProducts: products.length,
     categories: uniqueCategories,
-    evidence: `${products.length} product(s) across ${uniqueCategories} category(ies) — ${diversity} diversity`,
+    evidence: products.length + ' product(s) across ' + uniqueCategories + ' category(ies) — ' + diversity + ' diversity',
   };
 }
 
@@ -731,7 +891,7 @@ function identifyDataGaps(products, customers, sales, expenses) {
 
   return {
     gaps,
-    summary: gaps.length === 0 ? 'No significant data gaps — all required data available for analysis' : `${gaps.length} data gap(s) identified`,
+    summary: gaps.length === 0 ? 'No significant data gaps — all required data available for analysis' : gaps.length + ' data gap(s) identified',
     canProceed: gaps.length === 0,
   };
 }
@@ -746,7 +906,7 @@ function stateOperationalAssumptions(products, sales, expenses) {
     const hasCost = products.some(p => p && p.cost !== undefined && p.cost !== null);
     const hasStock = products.some(p => p && p.stock !== undefined && p.stock !== null);
     assumptions.push({
-      statement: `Product ${hasCost ? 'has cost data' : 'cost data missing'}; ${hasStock ? 'has stock levels' : 'stock levels missing'}`,
+      statement: 'Product ' + (hasCost ? 'has cost data' : 'cost data missing') + '; ' + (hasStock ? 'has stock levels' : 'stock levels missing'),
       category: 'product-data',
     });
   } else {
@@ -759,7 +919,7 @@ function stateOperationalAssumptions(products, sales, expenses) {
   if (Array.isArray(sales) && sales.length > 0) {
     const hasDates = sales.some(s => s.time !== undefined && s.time !== null);
     assumptions.push({
-      statement: `Sales ${hasDates ? 'include timestamps' : 'timestamps missing'} — growth calculations may use simplified assumptions`,
+      statement: 'Sales ' + (hasDates ? 'include timestamps' : 'timestamps missing') + ' — growth calculations may use simplified assumptions',
       category: 'sales-data',
     });
   } else {
@@ -773,7 +933,7 @@ function stateOperationalAssumptions(products, sales, expenses) {
     const hasCategories = expenses.some(e => e.category);
     const hasFlags = expenses.some(e => e.flag);
     assumptions.push({
-      statement: `Expenses have ${hasCategories ? 'categories' : 'no categories'}; ${hasFlags ? 'includes flagging' : 'no flagging'}`,
+      statement: 'Expenses have ' + (hasCategories ? 'categories' : 'no categories') + '; ' + (hasFlags ? 'includes flagging' : 'no flagging'),
       category: 'expense-data',
     });
   } else {

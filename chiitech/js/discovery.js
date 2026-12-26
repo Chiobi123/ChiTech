@@ -470,43 +470,41 @@ function identifyBusinessModel(products, additionalInfo) {
     modelIndicators.retail.evidence.push('Inventory tracked across products');
   }
 
-  // Food services: food keywords OR limited product range
+  // Food services: requires food/perishable evidence (not just small catalog)
   const foodKeywords = ['food', 'meal', 'drink', 'coffee', 'bakery', 'cater', 'menu', 'dish', 'bowl', 'plate'];
   const hasFoodKeywords = products.some(p => {
     const pName = (p.name || '').toLowerCase();
     return foodKeywords.some(kw => pName.includes(kw));
   });
   if (hasFoodKeywords) {
-    modelIndicators.foodServices.score += 40;
+    modelIndicators.foodServices.score += 50;
     modelIndicators.foodServices.evidence.push('Food-related products detected');
   }
-  if (productCount > 0 && productCount <= 7) {
-    modelIndicators.foodServices.score += 25;
-    modelIndicators.foodServices.evidence.push(`${productCount} product(s) — limited menu/range`);
-  }
-  const perishableKeywords = ['fresh', 'daily', 'special', 'seasonal'];
+  const perishableKeywords = ['fresh', 'daily', 'special', 'seasonal', 'perishable'];
   const hasPerishable = products.some(p => {
     const pName = (p.name || '').toLowerCase();
     return perishableKeywords.some(kw => pName.includes(kw));
   });
-  if (hasPerishable) {
+  if (hasPerishable && hasFoodKeywords) {
     modelIndicators.foodServices.score += 15;
     modelIndicators.foodServices.evidence.push('Perishable/specialty items detected');
   }
 
-  // Consulting: very few products AND service orientation
-  // Only when product count is very small (1-3) AND service signals present
-  if (productCount > 0 && productCount <= 3) {
-    modelIndicators.consulting.score += 30;
-    modelIndicators.consulting.evidence.push(`${productCount} product(s) — minimal offering`);
-  }
+  // Consulting: requires service orientation signals (not just low product count)
   if (hasServiceOrientation && productCount <= 5) {
-    modelIndicators.consulting.score += 35;
+    modelIndicators.consulting.score += 45;
     modelIndicators.consulting.evidence.push('Service-oriented product names detected');
   }
-  if (categories.size <= 2 && categories.size > 0 && productCount <= 5) {
-    modelIndicators.consulting.score += 20;
-    modelIndicators.consulting.evidence.push(`${categories.size} category(ies) — specialized focus`);
+  if (hasServiceOrientation && categories.size <= 2 && categories.size > 0 && productCount <= 5) {
+    modelIndicators.consulting.score += 15;
+    modelIndicators.consulting.evidence.push(`${categories.size} category(ies) — specialized service focus`);
+  }
+
+  // Retail fallback: physical products with price/stock but no stronger service/food/manufacturing signal
+  const hasPhysicalSignals = hasPrices > 0 || hasStockTracking;
+  if (hasPhysicalSignals && !hasServiceOrientation && !hasFoodKeywords && !hasManufactKeywords) {
+    modelIndicators.retail.score += 35;
+    modelIndicators.retail.evidence.push('Priced/stocked physical products with no service/food/manufacturing keywords');
   }
 
   // Manufacturing: components/raw materials OR high product count
@@ -830,8 +828,10 @@ function calculateProductDiversity(products) {
   const diversityRatio = uniqueCategories.length / Math.max(products.length, 1);
 
   let diversity;
-  if (diversityRatio > 0.5) diversity = 'high';
-  else if (diversityRatio > 0.2) diversity = 'moderate';
+  if (uniqueCategories.length <= 1 && products.length <= 1) diversity = 'low';
+  else if (uniqueCategories.length <= 1) diversity = 'low';
+  else if (uniqueCategories.length >= 4 && diversityRatio > 0.4) diversity = 'high';
+  else if (uniqueCategories.length >= 2) diversity = 'moderate';
   else diversity = 'low';
 
   return {

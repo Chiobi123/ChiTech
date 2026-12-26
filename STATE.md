@@ -10,7 +10,7 @@ answer to "how far along is this?".
 | GitHub | `github.com/Chiobi123/ChiTech` |
 | Frontend host | Cloudflare Pages project `chiitech` (deploy dir `chiitech/`) |
 | Supabase project | `qmypqghktxlscibgxgxo` (live, existing — never reset) |
-| Last frontend asset version | `20261223d` (production verified 2026-12-23) |
+| Last frontend asset version | `20261225h` (production verified 2026-12-25) |
 | Live site | `https://chiitech.pages.dev` — verified in sync with local on 2026-12-23 |
 | Local migrations | 43 files (`01` → `42_deep_import_analysis`, plus the recovered live `22_restore_auditor_access`) |
 | Live DB migration count | **44** (verified 2026-11-16; includes dashboard Realtime and alert-retirement migrations) |

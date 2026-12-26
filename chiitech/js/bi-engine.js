@@ -564,32 +564,39 @@ function computeProductProfile(products, sales) {
       .map(p => ({ name: p.name, stock: p.stock, sold: p.sold }));
   }
 
-  // Product revenue: revenue per product
+  // Product revenue and COGS: per product
   let productRevenue = {};
+  let productCogs = {};
   if (Array.isArray(sales) && sales.length > 0 && Array.isArray(products) && products.length > 0) {
     products.forEach(p => {
       productRevenue[p.name] = 0;
+      productCogs[p.name] = 0;
     });
+    const costLookup = {};
+    products.forEach(p => { costLookup[(p.name || '').toLowerCase()] = Number(p.cost || 0); });
     sales.forEach(s => {
       if (Array.isArray(s.items)) {
         s.items.forEach(item => {
           const name = item.name || 'unknown';
+          const qty = Number(item.qty || 1);
           if (productRevenue[name] !== undefined) {
-            productRevenue[name] += (item.price || 0) * (item.qty || 1);
+            productRevenue[name] += Number(item.price || 0) * qty;
+            const unitCost = costLookup[(name || '').toLowerCase()];
+            if (unitCost !== undefined) productCogs[name] += unitCost * qty;
           }
         });
       }
     });
   }
 
-  // Product-level gross margins: (revenue - COGS) / revenue
+  // Product-level gross margins: ((revenue - COGS) / revenue) * 100
   let productMargins = {};
   if (Array.isArray(products) && products.length > 0 && Array.isArray(sales) && sales.length > 0) {
     products.forEach(p => {
       const revenue = productRevenue[p.name] || 0;
-      const cost = p.cost || 0;
-      if (revenue > 0) {
-        productMargins[p.name] = Math.round(((revenue - (cost * (p.stock || 1))) / revenue) * 100) / 100;
+      const cogs = productCogs[p.name] || 0;
+      if (revenue > 0 && p.cost !== undefined && p.cost !== null) {
+        productMargins[p.name] = Math.round(((revenue - cogs) / revenue) * 10000) / 100;
       } else {
         productMargins[p.name] = null; // insufficient data
       }
@@ -993,66 +1000,88 @@ function computePerformanceProfile(sales, products, customers) {
   const kpis = [];
 
   // KPI: Total Revenue
-  const revenue = Array.isArray(sales) && sales.length > 0
-    ? sales.reduce((sum, s) => sum + (s.total || 0), 0)
-    : 0;
+  const validSales = Array.isArray(sales) ? sales.filter(s => {
+    const st = String(s.status || '').toLowerCase();
+    return st !== 'cancelled' && st !== 'canceled' && st !== 'refunded' && st !== 'void';
+  }) : [];
+  const revenueGross = validSales.reduce((sum, s) => sum + Number(s.total || 0), 0);
+  const revenueNet = validSales.reduce((sum, s) => {
+    if (s.subtotal !== undefined && s.subtotal !== null && s.subtotal !== '') return sum + Number(s.subtotal || 0);
+    const total = Number(s.total || 0);
+    const vat = Number(s.vat || 0);
+    return sum + (total - vat);
+  }, 0);
+  const vatTotal = validSales.reduce((sum, s) => sum + Number(s.vat || 0), 0);
+  const refundsExcluded = Array.isArray(sales) ? (sales.length - validSales.length) : 0;
   kpis.push({
     name: 'totalRevenue',
-    value: revenue,
-    calculation: 'sum of sale total amounts',
+    value: revenueGross,
+    grossSales: revenueGross,
+    netSales: revenueNet,
+    vatTotal: vatTotal,
+    calculation: 'gross sales = sum of sale totals (VAT-inclusive where VAT applies); net sales = sum of subtotals (ex-VAT); VAT = sum of VAT amounts',
     period: 'all available sales transactions',
-    dataCoverage: sales.length > 0 ? ` ${sales.length} transactions` : 'none',
-    interpretation: 'overall revenue generated in reported period',
-    limitations: 'does not include refunds or voided transactions unless captured in sale records',
+    dataCoverage: validSales.length > 0 ? ` ${validSales.length} transactions` : 'none',
+    interpretation: 'gross sales (VAT-inclusive) in reported period; net sales excludes VAT',
+    limitations: `refunds/cancelled/void sales excluded where status is marked (${refundsExcluded} excluded). does not capture refunds unless recorded as status/adjustment`,
   });
 
   // KPI: Average Transaction Value
-  const avgTxn = sales.length > 0 ? revenue / sales.length : 0;
+  const revenue = revenueGross;
+  const avgTxn = validSales.length > 0 ? revenueGross / validSales.length : 0;
   kpis.push({
     name: 'averageTransactionValue',
     value: avgTxn,
     calculation: 'revenue divided by transaction count',
     period: 'all available sales transactions',
-    dataCoverage: sales.length > 0 ? ` ${sales.length} transactions` : 'none',
+    dataCoverage: validSales.length > 0 ? ` ${validSales.length} transactions` : 'none',
     interpretation: 'typical single-transaction value',
     limitations: 'may be skewed by few very large or very small transactions',
   });
 
   // KPI: Gross Margin (when COGS available)
-  let grossMargin = null;
+  let grossProfit = null;
   let grossMarginPct = null;
   let costMatched = 0;
   let totalCOGS = 0;
   let totalRevenueForMargin = 0;
-  if (Array.isArray(products) && products.length > 0 && Array.isArray(sales) && sales.length > 0) {
-    totalRevenueForMargin = sales.reduce((sum, s) => sum + (s.total || 0), 0);
+  if (Array.isArray(products) && products.length > 0 && validSales.length > 0) {
     const costLookup = {};
-    products.forEach(p => { costLookup[p.name.toLowerCase()] = p.cost || 0; });
-    sales.forEach(s => {
-      totalRevenueForMargin += s.total || 0;
+    products.forEach(p => { costLookup[(p.name || '').toLowerCase()] = p.cost || 0; });
+    validSales.forEach(s => {
+      const netTotal = (s.subtotal !== undefined && s.subtotal !== null && s.subtotal !== '')
+        ? Number(s.subtotal || 0)
+        : (Number(s.total || 0) - Number(s.vat || 0));
+      let saleMatched = false;
       if (Array.isArray(s.items)) {
         s.items.forEach(item => {
-          const lc = item.name.toLowerCase();
+          const lc = (item.name || '').toLowerCase();
           if (costLookup[lc] !== undefined) {
-            totalCOGS = totalCOGS + costLookup[lc] * (item.qty || 1);
-            costMatched++;
+            totalCOGS += Number(costLookup[lc]) * (Number(item.qty || 1));
+            saleMatched = true;
           }
         });
       }
+      if (saleMatched) {
+        totalRevenueForMargin += netTotal;
+        costMatched++;
+      }
     });
     if (costMatched > 0 && totalRevenueForMargin > 0) {
-      grossMargin = totalRevenueForMargin - totalCOGS;
-      grossMarginPct = (grossMargin / totalRevenueForMargin) * 100;
+      grossProfit = totalRevenueForMargin - totalCOGS;
+      grossMarginPct = (grossProfit / totalRevenueForMargin) * 100;
     }
   }
   kpis.push({
     name: 'grossMargin',
-    value: grossMargin,
-    calculation: 'total revenue minus total COGS where cost data available',
+    value: grossMarginPct,
+    grossProfit: grossProfit,
+    grossMarginPct: grossMarginPct,
+    calculation: '((matched net sales - matched COGS) / matched net sales) * 100; net sales excludes VAT; denominator uses only sales with cost-matched items',
     period: 'all available sales and product cost data',
-    dataCoverage: costMatched > 0 ? ` ${costMatched}/${sales.length} sales matched to product cost` : 'none',
-    interpretation: 'profit after cost of goods sold',
-    limitations: 'gross profit only; does not include operating expenses, tax, or other costs',
+    dataCoverage: costMatched > 0 ? ` ${costMatched}/${validSales.length} valid sales matched to product cost` : 'none',
+    interpretation: 'gross margin percentage after cost of goods sold (not operating expenses/tax)',
+    limitations: 'gross margin only; excludes operating expenses, tax, refunds not captured, and unmatched-cost sales',
   });
 
   // KPI: Repeat Purchase Rate
