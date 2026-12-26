@@ -110,6 +110,7 @@ function assessBusinessSituation({ discovery, bi } = {}) {
   const growthBarriers = [];
   const operationalChallenges = [];
   const opportunities = [];
+  const warnings = [];
 
   // Assess from Discovery output
   if (discovery && discovery.verified) {
@@ -223,6 +224,7 @@ function assessBusinessSituation({ discovery, bi } = {}) {
     growthBarriers,
     operationalChallenges,
     opportunities,
+    warnings,
   };
 }
 
@@ -916,13 +918,21 @@ function recommendAgencies({ opportunities, problems, constraints, resources, go
   const agentRecommendations = [];
 
   // Helper to add an agent recommendation
-  const addAgent = (agentName, whyRecommended, whenToEngage, whatTheyDo, costComplexity) => {
+  const addAgent = (agentName, whyRecommended, whenToEngage, whatTheyDo, costComplexity, meta={}) => {
     agentRecommendations.push({
       agent: agentName,
       whyRecommended: whyRecommended,
       whenToEngage: whenToEngage,
       whatTheyDo: whatTheyDo,
       costComplexity: costComplexity || 'Unknown',
+      // additive quality fields (backward-compatible)
+      identifiedProblemOrOpportunity: meta.identifiedProblemOrOpportunity || whyRecommended,
+      supportingEvidence: meta.supportingEvidence || 'Derived from deterministic engine outputs (discovery/BI/problems/opportunities).',
+      expectedBusinessOutcome: meta.expectedBusinessOutcome || 'Potential improvement if executed and validated; outcome not guaranteed.',
+      priority: meta.priority || 'medium',
+      confidence: typeof meta.confidence === 'number' ? meta.confidence : 0.6,
+      missingInformation: Array.isArray(meta.missingInformation) ? meta.missingInformation : [],
+      assumptions: Array.isArray(meta.assumptions) ? meta.assumptions : ['Recommendation is rule-based from available data; validate with business context.'],
     });
   };
 

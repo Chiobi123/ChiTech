@@ -131,18 +131,24 @@ function validateDataContract(products, customers, sales, expenses) {
  */
 function computeFinancialProfile(sales, products, expenses) {
   // Revenue: total sales subtotal or total (for compatibility)
-  const revenue = sales.reduce((sum, s) => sum + (s.subtotal || s.total || 0), 0);
+  const validSales = (Array.isArray(sales) ? sales : []).filter(s => {
+    const st = String((s && s.status) || '').toLowerCase();
+    return st !== 'cancelled' && st !== 'canceled' && st !== 'refunded' && st !== 'void';
+  });
+  const revenue = validSales.reduce((sum, s) => sum + (s.subtotal || s.total || 0), 0);
 
   // COGS: where cost data exists across products + sales
   let cogs = 0;
   let cogsCoverage = 0; // number of sales with matched cost data
-  if (Array.isArray(products) && products.length > 0 && Array.isArray(sales) && sales.length > 0) {
+  if (Array.isArray(products) && products.length > 0 && validSales.length > 0) {
     let matched = 0;
-    sales.forEach(s => {
+    validSales.forEach(s => {
       const itemNames = Array.isArray(s.items) ? s.items.map(item => item.name || '').filter(n => n) : [];
       const costLookup = {};
       products.forEach(p => {
-        costLookup[p.name.toLowerCase()] = p.cost || 0;
+        if (p.cost !== undefined && p.cost !== null && p.cost !== '' && Number.isFinite(Number(p.cost))) {
+          costLookup[p.name.toLowerCase()] = Number(p.cost);
+        }
       });
       itemNames.forEach(name => {
         const lc = name.toLowerCase();
@@ -190,8 +196,8 @@ function computeFinancialProfile(sales, products, expenses) {
 
   // Data coverage
   const dataCoverage = {
-    revenue: sales.length > 0 ? 'full' : 'none',
-    cogs: cogsCoverage > 0 ? `partial (${cogsCoverage}/${sales.length} sales have cost data)` : 'none',
+    revenue: validSales.length > 0 ? 'full' : 'none',
+    cogs: cogsCoverage > 0 ? `partial (${cogsCoverage}/${validSales.length} sales have cost data)` : 'none',
     operatingExpenses: opExpenseCount > 0 ? `partial (${opExpenseCount} expenses classified)` : 'none',
   };
 
@@ -206,7 +212,7 @@ function computeFinancialProfile(sales, products, expenses) {
 
   // Gaps
   const gaps = [
-    ...(sales.length === 0 ? ['sales'] : []),
+    ...(validSales.length === 0 ? ['sales'] : []),
     ...(cogsCoverage === 0 ? ['costOfGoodsSold'] : []),
     ...(opExpenseCount === 0 ? ['classifiedOperatingExpenses'] : []),
   ];
@@ -232,12 +238,17 @@ function computeFinancialProfile(sales, products, expenses) {
  *   growthIndicator, dataCoverage, assumptions, gaps}.
  */
 function computeSalesProfile(sales) {
-  // Volume: count of sales transactions
-  const volume = Array.isArray(sales) ? sales.length : 0;
+  // Volume: count of sales transactions (exclude cancelled/refunded/void)
+  const allSales = Array.isArray(sales) ? sales : [];
+  const validSales = allSales.filter(s => {
+    const st = String((s && s.status) || '').toLowerCase();
+    return st !== 'cancelled' && st !== 'canceled' && st !== 'refunded' && st !== 'void';
+  });
+  const volume = validSales.length;
 
   // Revenue: total sales total
-  const revenue = Array.isArray(sales) && sales.length > 0
-    ? sales.reduce((sum, s) => sum + (s.total || 0), 0)
+  const revenue = volume > 0
+    ? validSales.reduce((sum, s) => sum + (s.total || 0), 0)
     : 0;
 
   // Average transaction value
@@ -245,9 +256,9 @@ function computeSalesProfile(sales) {
 
   // Best-performing products
   let bestProducts = [];
-  if (Array.isArray(sales) && sales.length > 0) {
+  if (validSales.length > 0) {
     const productScores = {};
-    sales.forEach(s => {
+    validSales.forEach(s => {
       if (Array.isArray(s.items)) {
         s.items.forEach(item => {
           const name = item.name || 'unknown';
@@ -263,9 +274,9 @@ function computeSalesProfile(sales) {
 
   // Period comparison: require time data
   let periodComparison = null;
-  const hasTimeData = Array.isArray(sales) && sales.every(s => s.time !== undefined && s.time !== null);
-  if (hasTimeData && sales.length >= 3) {
-    const sorted = [...sales].sort((a, b) => (b.time || 0) - (a.time || 0));
+  const hasTimeData = validSales.length > 0 && validSales.every(s => s.time !== undefined && s.time !== null);
+  if (hasTimeData && validSales.length >= 3) {
+    const sorted = [...validSales].sort((a, b) => (b.time || 0) - (a.time || 0));
     const n = sorted.length;
     const third = Math.max(1, Math.floor(n / 3));
     const period1 = sorted.slice(0, third).reduce((sum, s) => sum + (s.total || 0), 0);
@@ -288,9 +299,9 @@ function computeSalesProfile(sales) {
 
   // Seasonal patterns: require sufficient historical data
   let seasonalPatterns = null;
-  if (Array.isArray(sales) && sales.length >= 12) {
+  if (validSales.length >= 12) {
     // Simplified: check if last 3 months vs first 3 months differ
-    const sorted = [...sales].sort((a, b) => (a.time || 0) - (b.time || 0));
+    const sorted = [...validSales].sort((a, b) => (a.time || 0) - (b.time || 0));
     const n = sorted.length;
     const third = Math.max(1, Math.floor(n / 3));
     const firstQuarter = sorted.slice(0, third).reduce((sum, s) => sum + (s.total || 0), 0);
@@ -1047,7 +1058,12 @@ function computePerformanceProfile(sales, products, customers) {
   let totalRevenueForMargin = 0;
   if (Array.isArray(products) && products.length > 0 && validSales.length > 0) {
     const costLookup = {};
-    products.forEach(p => { costLookup[(p.name || '').toLowerCase()] = p.cost || 0; });
+    products.forEach(p => {
+      const name = (p.name || '').toLowerCase();
+      if (p.cost !== undefined && p.cost !== null && p.cost !== '' && Number.isFinite(Number(p.cost))) {
+        costLookup[name] = Number(p.cost);
+      }
+    });
     validSales.forEach(s => {
       const netTotal = (s.subtotal !== undefined && s.subtotal !== null && s.subtotal !== '')
         ? Number(s.subtotal || 0)

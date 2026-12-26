@@ -271,11 +271,14 @@ function classifyIndustry(products) {
   });
 
   if ((hasComponentCategory || hasComponentNames) && primaryLabel !== 'Unknown') {
+    const componentSignalCount = products.filter(p => ((p.category||'').toLowerCase().includes('component') || ['component','part','raw material','ingredient'].some(kw => (p.name||'').toLowerCase().includes(kw)))).length;
+    const signalRatio = totalProducts > 0 ? componentSignalCount / totalProducts : 0;
+    const conf = Math.max(rawConfidence, signalRatio >= 0.5 ? 0.75 : 0.5);
     return {
       primary: 'Manufacturing',
-      confidence: rawConfidence > 1 ? 1 : rawConfidence,
+      confidence: conf > 1 ? 1 : conf,
       categories: rankedCategories.map(c => c.label),
-      evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Manufacturing (component-related products detected)',
+      evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Manufacturing (component-related products detected, signalRatio=' + Math.round(signalRatio*100) + '%)',
     };
   }
 
@@ -366,18 +369,46 @@ function classifyIndustry(products) {
   const hasFoodAtAll = hasFoodInNames || hasFoodInCategories;
 
   if (hasFoodAtAll && primaryLabel === 'food') {
+    const wholesaleSignals = ['wholesale', 'distributor', 'distribution', 'bulk', 'carton', 'pallet', 'crate', 'sack', 'bag 50kg', '50kg', 'dozen', 'bale', 'case'];
+    const serviceSignals = ['restaurant', 'cafe', 'menu', 'dining', 'catering', 'table', 'kitchen', 'dine', 'meal', 'ready-to-eat'];
+    const hasWholesaleSignal = products.some(p => {
+      const text = ((p.name || '') + ' ' + (p.category || '')).toLowerCase();
+      return wholesaleSignals.some(kw => text.includes(kw));
+    });
+    const hasServiceSignal = products.some(p => {
+      const text = ((p.name || '') + ' ' + (p.category || '')).toLowerCase();
+      return serviceSignals.some(kw => text.includes(kw));
+    });
+    if (hasWholesaleSignal && !hasServiceSignal) {
+      return {
+        primary: 'Wholesale Distribution',
+        confidence: Math.max(rawConfidence, 0.75),
+        categories: rankedCategories.map(c => c.label),
+        evidence: 'Analyzed ' + totalProducts + ' product(s); food-category products with wholesale/distribution signals (no food-service signals) — classified as Wholesale Distribution, not Food Services',
+      };
+    }
+
     const hasMultipleFoodProducts = products.filter(p => {
       const pName = (p.name || '').toLowerCase();
       return foodKeywords.some(kw => pName.includes(kw));
     }).length +
     products.filter(p => p.category && foodKeywords.some(kw => p.category.toLowerCase().includes(kw))).length;
 
-    if (hasMultipleFoodProducts >= 2) {
+    if (hasMultipleFoodProducts >= 2 && hasServiceSignal) {
       return {
         primary: 'Food Services',
         confidence: rawConfidence > 1 ? 1 : rawConfidence,
         categories: rankedCategories.map(c => c.label),
-        evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Food Services (restaurant with multiple food products detected)',
+        evidence: 'Analyzed ' + totalProducts + ' product(s); best match: ' + primaryLabel + ' (confidence: ' + ((rawConfidence * 100).toFixed(1)) + '%)' + (allFoundKeywords.length > 0 ? ', keywords: [' + allFoundKeywords.slice(0,3).join(', ') + ']' : '') + ' — Food Services (food-service signals detected)',
+      };
+    }
+    if (hasMultipleFoodProducts >= 2 && !hasWholesaleSignal) {
+      // food products without explicit service or wholesale signals: ambiguous between food services and food retail
+      return {
+        primary: 'Food & Beverage',
+        confidence: Math.min(rawConfidence > 1 ? 1 : rawConfidence, 0.85),
+        categories: rankedCategories.map(c => c.label),
+        evidence: 'Analyzed ' + totalProducts + ' product(s); food products detected but no explicit service/wholesale signals — classified as Food & Beverage (ambiguous: could be retail or service)',
       };
     }
   }
@@ -450,6 +481,9 @@ function identifyBusinessModel(products, additionalInfo) {
     manufacturing: { score: 0, evidence: [] },
     mixed: { score: 0, evidence: [] },
     technologyServices: { score: 0, evidence: [] },
+    subscription: { score: 0, evidence: [] },
+    wholesale: { score: 0, evidence: [] },
+    construction_trade: { score: 0, evidence: [] },
   };
 
   // Retail: many products with price data and inventory signals
@@ -520,18 +554,51 @@ function identifyBusinessModel(products, additionalInfo) {
     modelIndicators.manufacturing.evidence.push(`${productCount} products — product line`);
   }
 
-  // SaaS: subscription-based products outrank consulting when product names are SaaS-like
+  // SaaS/subscription: recurring plans/subscriptions indicate subscription business model
   if (hasSaaS) {
-    modelIndicators.consulting.score = Math.max(0, modelIndicators.consulting.score - 30);
-    modelIndicators.retail.score = Math.max(0, modelIndicators.retail.score - 10);
+    modelIndicators.consulting.score = Math.max(0, modelIndicators.consulting.score - 20);
+    modelIndicators.retail.score = Math.max(0, modelIndicators.retail.score - 20);
     modelIndicators.manufacturing.score = Math.max(0, modelIndicators.manufacturing.score - 10);
     modelIndicators.foodServices.score = Math.max(0, modelIndicators.foodServices.score - 10);
-    modelIndicators.technologyServices.score = Math.max(0, modelIndicators.technologyServices.score + 40);
-    modelIndicators.technologyServices.evidence.push('SaaS product names detected — classified as Technology & Services');
-    if (hasPrices > 0) {
-      modelIndicators.retail.score += 20;
-      modelIndicators.retail.evidence.push('SaaS products with price data — transactional retail model');
-    }
+    modelIndicators.subscription.score += 70;
+    modelIndicators.subscription.evidence.push('Subscription/plan/tier product names detected — recurring revenue model');
+    modelIndicators.technologyServices.score += 25;
+    modelIndicators.technologyServices.evidence.push('Software/subscription product signals detected');
+  }
+
+  // Wholesale detection: bulk/wholesale keywords, large pack sizes, B2B-style catalog
+  const wholesaleKeywords = ['wholesale', 'bulk', 'carton', 'pallet', 'crate', 'bag 50kg', '50kg', 'distributor', 'sack', 'dozen'];
+  const hasWholesaleKeywords = products.some(p => {
+    const text = ((p.name || '') + ' ' + (p.category || '')).toLowerCase();
+    return wholesaleKeywords.some(kw => text.includes(kw));
+  });
+  const explicitWholesale = products.some(p => {
+    const text = ((p.name || '') + ' ' + (p.category || '')).toLowerCase();
+    return ['wholesale', 'distributor', 'bulk', 'sack', 'bag 50kg', '50kg', 'dozen'].some(kw => text.includes(kw));
+  });
+  const avgPrice = hasPrices > 0 ? products.filter(p=>p&&p.price>0).reduce((s,p)=>s+(p.price||0),0)/hasPrices : 0;
+  if (hasWholesaleKeywords) {
+    modelIndicators.wholesale.score += explicitWholesale ? 60 : 35;
+    modelIndicators.wholesale.evidence.push(explicitWholesale ? 'Wholesale/bulk/distributor keywords detected' : 'Bulk packaging keywords detected (may also indicate trade supply)');
+    modelIndicators.retail.score = Math.max(0, modelIndicators.retail.score - 15);
+  }
+  // Large-ticket bulk items also suggest wholesale
+  if (hasWholesaleKeywords && avgPrice >= 10000) {
+    modelIndicators.wholesale.score += 10;
+    modelIndicators.wholesale.evidence.push('High average unit price consistent with bulk/wholesale trade');
+  }
+
+  // Construction trade / materials supply: construction materials sold as products
+  if (hasConstruction && !hasManufactKeywords) {
+    modelIndicators.construction_trade.score += 55;
+    modelIndicators.construction_trade.evidence.push('Construction material/trade product names detected');
+    // selling materials is trade supply; reduce generic retail dominance but don't zero it
+    modelIndicators.retail.score = Math.max(0, modelIndicators.retail.score - 10);
+  }
+  if (hasConstruction && hasManufactKeywords) {
+    // could be manufacturing or trade; leave to other signals
+    modelIndicators.construction_trade.score += 15;
+    modelIndicators.construction_trade.evidence.push('Construction-related names present alongside manufacturing signals');
   }
 
   // Find best model
@@ -552,11 +619,28 @@ function identifyBusinessModel(products, additionalInfo) {
 
   const modelConfidence = Math.min(bestScore / 60, 1);
 
+  const BUSINESS_MODEL_LABELS = {
+    retail: 'Retail',
+    foodServices: 'Food services',
+    consulting: 'Consulting / professional services',
+    manufacturing: 'Manufacturing',
+    mixed: 'Mixed / diversified',
+    technologyServices: 'Technology services',
+    subscription: 'Subscription-based',
+    wholesale: 'Wholesale / distribution',
+    construction_trade: 'Construction trade / materials supply',
+    unknown: 'Unknown',
+  };
+  const modelId = bestModel || 'unknown';
+  const modelLabel = BUSINESS_MODEL_LABELS[modelId] || modelId;
+
   return {
-    primaryModel: bestModel,
+    primaryModel: modelId, // backward-compat
+    businessModelId: modelId,
+    businessModelLabel: modelLabel,
     confidence: modelConfidence,
     modelIndicators,
-    evidence: 'Product analysis: ' + productCount + ' products, ' + categories.size + ' categories' + (additionalInfo?.explicitModel ? '. Explicit model: ' + additionalInfo.explicitModel : '') + '. ' + (bestModel !== 'mixed' ? 'Detected: ' + bestModel + ' (confidence: ' + Math.round(modelConfidence * 100) + '%)' : 'No dominant model — mixed/ diversified product mix.'),
+    evidence: 'Product analysis: ' + productCount + ' products, ' + categories.size + ' categories' + (additionalInfo?.explicitModel ? '. Explicit model: ' + additionalInfo.explicitModel : '') + '. ' + (modelId !== 'mixed' ? 'Detected: ' + modelId + ' (confidence: ' + Math.round(modelConfidence * 100) + '%)' : 'No dominant model — mixed/diversified product mix.'),
   };
 }
 
@@ -950,6 +1034,63 @@ function stateOperationalAssumptions(products, sales, expenses) {
 }
 
 /* ============================================================ */
+/* OUTPUT CONTRACT NORMALIZATION                                 */
+
+const INDUSTRY_ID_MAP = {
+  'retail': { id: 'retail', label: 'Retail' },
+  'Retail': { id: 'retail', label: 'Retail' },
+  'Retail & Fashion': { id: 'retail_fashion', label: 'Retail & Fashion' },
+  'food': { id: 'food_services', label: 'Food Services' },
+  'Food Services': { id: 'food_services', label: 'Food Services' },
+  'Food & Services': { id: 'food_services', label: 'Food Services' },
+  'Wholesale Distribution': { id: 'wholesale_distribution', label: 'Wholesale Distribution' },
+  'Food & Beverage': { id: 'food_beverage', label: 'Food & Beverage' },
+  'construction': { id: 'construction_trades', label: 'Construction & Trades' },
+  'Construction & Trades': { id: 'construction_trades', label: 'Construction & Trades' },
+  'manufacturing': { id: 'manufacturing', label: 'Manufacturing' },
+  'Manufacturing': { id: 'manufacturing', label: 'Manufacturing' },
+  'techServices': { id: 'technology_services', label: 'Technology & Services' },
+  'Technology & Services': { id: 'technology_services', label: 'Technology & Services' },
+  'professional': { id: 'professional_services', label: 'Professional Services' },
+  'Professional Services': { id: 'professional_services', label: 'Professional Services' },
+  'Unknown': { id: 'unknown', label: 'Unknown' },
+  'unknown': { id: 'unknown', label: 'Unknown' },
+};
+
+function normalizeIndustryResult(ind) {
+  if (!ind || typeof ind !== 'object') return { primary: 'Unknown', industryId: 'unknown', industryLabel: 'Unknown', confidence: 0, categories: [], evidence: 'No industry result' };
+  const raw = ind.primary;
+  const mapped = INDUSTRY_ID_MAP[raw] || INDUSTRY_ID_MAP[String(raw || '').trim()] || null;
+  const industryId = mapped ? mapped.id : String(raw || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'') || 'unknown';
+  const industryLabel = mapped ? mapped.label : (raw || 'Unknown');
+  return {
+    ...ind,
+    primary: raw, // backward compat (original value)
+    industryId,
+    industryLabel,
+    confidence: typeof ind.confidence === 'number' ? ind.confidence : 0,
+  };
+}
+
+function normalizeDiscoveryResult(result) {
+  if (!result || typeof result !== 'object') return result;
+  if (result.verified && result.verified.industry) {
+    result.verified.industry = normalizeIndustryResult(result.verified.industry);
+  }
+  // ensure business model has id/label (older callers may not)
+  if (result.verified && result.verified.businessModel) {
+    const bm = result.verified.businessModel;
+    if (!bm.businessModelId) bm.businessModelId = bm.primaryModel || 'unknown';
+    if (!bm.businessModelLabel) {
+      const labels = {retail:'Retail',foodServices:'Food services',consulting:'Consulting / professional services',manufacturing:'Manufacturing',mixed:'Mixed / diversified',technologyServices:'Technology services',subscription:'Subscription-based',wholesale:'Wholesale / distribution',construction_trade:'Construction trade / materials supply',unknown:'Unknown'};
+      bm.businessModelLabel = labels[bm.businessModelId] || bm.businessModelId;
+    }
+  }
+  result.contractVersion = result.contractVersion || '1.1.0';
+  return result;
+}
+
+/* ============================================================ */
 /* BUSINESS DISCOVERY ORCHESTRATION                             */
 
 /** Main discovery function that orchestrates all analysis.
@@ -964,7 +1105,13 @@ function discoverBusiness({
   expenses = [],
   companyInfo = {},
   additionalInfo = {},
-}) {
+} = {}) {
+  products = Array.isArray(products) ? products : [];
+  customers = Array.isArray(customers) ? customers : [];
+  sales = Array.isArray(sales) ? sales : [];
+  expenses = Array.isArray(expenses) ? expenses : [];
+  companyInfo = (companyInfo && typeof companyInfo === 'object' && !Array.isArray(companyInfo)) ? companyInfo : {};
+  additionalInfo = (additionalInfo && typeof additionalInfo === 'object' && !Array.isArray(additionalInfo)) ? additionalInfo : {};
   // Industry classification
   const industry = classifyIndustry(products);
 
@@ -1045,7 +1192,7 @@ function discoverBusiness({
   const gapsWithSummary = dataGapsResult.gaps;
   gapsWithSummary.summary = dataGapsResult.summary;
 
-  return {
+  return normalizeDiscoveryResult({
     verified,
     estimates,
     assumptions: {
@@ -1053,7 +1200,7 @@ function discoverBusiness({
       summary: dataGapsResult.summary,
     },
     metadata,
-  };
+  });
 }
 
 /* ============================================================ */
