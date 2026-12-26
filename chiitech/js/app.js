@@ -2998,7 +2998,7 @@ function renderPlatformResult(payload){
     <div class="section-explainer"><b>Workspace:</b> ${company || '—'} &nbsp; <b>Mode:</b> ${mode} &nbsp; <b>Status:</b> ${status} ${avgConf!==null?`&nbsp; <b>Avg confidence:</b> ${(avgConf*100).toFixed(0)}%`:''}</div>
     <div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Providers:</b> research ${researchMode} ${researchProviders.length?`(${_platformEsc(researchProviders.map(p=>p.id+':'+(p.available?'available':'unavailable')).join(', '))})`:''} · inference ${inferenceMode}${activeMode?` (${activeMode})`:''}${quotaExhausted?' · <span style="color:#b45309;font-weight:700;">quota exhausted</span>':''}${inferenceModels.length?` · ${inferenceModels.length} configured provider${inferenceModels.length>1?'s':''}`:''}</div>
     ${partialBanner}
-    ${permCtx ? `<div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Permission scope:</b> role ${_platformEsc(permCtx.role||'')} · allowed datasets ${_platformEsc((permCtx.allowedDatasets||[]).join(', ')||'none')} · denied ${_platformEsc((permCtx.deniedDatasets||[]).join(', ')||'none')}</div>` : ''}`
+    ${permCtx ? `<div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Permission scope:</b> role ${_platformEsc(permCtx.role||'')} · allowed datasets ${_platformEsc((permCtx.allowedDatasets||[]).join(', ')||'none')} · denied ${_platformEsc((permCtx.deniedDatasets||[]).join(', ')||'none')}</div>` : ''}
     <div style="margin-top:10px;"><b>Summary</b><p style="margin-top:6px;">${summary}</p></div>
     <div style="margin-top:10px;"><b>Task results (${tasks.length})</b>
       ${tasks.length?`<div style="display:grid; gap:8px; margin-top:8px;">${tasks.map(t=>{
