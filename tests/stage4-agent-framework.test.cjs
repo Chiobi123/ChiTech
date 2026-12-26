@@ -120,10 +120,11 @@ async function safe(name, fn) { try { await fn(); } catch (e) { record(name, 'FA
   });
   await safe('blocks planned/unimplemented agent', async () => {
     const reg = F.createAgentRegistry();
-    registerSpecialistAgents(reg);
-    const agent = reg.get('partnership-outreach-agent'); // still registered/planned in Stage 7
+    const planned = { id:'planned-demo-agent', name:'Planned Demo', description:'planned', version:'1.0.0', supportedIndustries:['*'], supportedBusinessModels:['*'], capabilities:[F.CAPABILITY.ANALYSIS], requiredInput:['objective'], optionalInput:[], inputSchema:{required:['objective'],properties:{objective:{type:'string'}}}, outputSchema:{required:['summary'],properties:{summary:{type:'string'}}}, permissions:[F.PERMISSION.READ_ONLY], status:'planned' };
+    reg.register(planned);
+    const agent = reg.get('planned-demo-agent');
     const ctx = F.createAgentContext({ tenant: { companyId: 'co-1' } }).context;
-    const res = await F.executeAgent(agent, { input: { objective: 'research market' }, context: ctx, tenantId: 'co-1' });
+    const res = await F.executeAgent(agent, { input: { objective: 'extract invoice' }, context: ctx, tenantId: 'co-1' });
     ok('planned agent blocked', res.status === F.EXECUTION_STATUS.BLOCKED, 'status='+res.status);
     ok('blocked reason present', res.errors.some(e=>e.code==='AGENT_UNAVAILABLE' || e.code==='NOT_IMPLEMENTED'), 'errors='+JSON.stringify(res.errors));
   });
@@ -194,11 +195,17 @@ async function safe(name, fn) { try { await fn(); } catch (e) { record(name, 'FA
     ok('all 9 present', JSON.stringify(ids) === JSON.stringify(expected), 'ids='+JSON.stringify(ids));
     const implemented = reg.list().filter(a=>a.status==='implemented');
     const registered = reg.list().filter(a=>a.status==='registered');
-    // Stage 7 made market-research and supplier-intelligence executable; original analytics agent remains implemented.
+    // Stages 7-10 implement all 9 specialist agents.
     ok('business-analytics-agent implemented', implemented.some(a=>a.id==='business-analytics-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
     ok('market-research-agent implemented (Stage 7)', implemented.some(a=>a.id==='market-research-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
     ok('supplier-intelligence-agent implemented (Stage 7)', implemented.some(a=>a.id==='supplier-intelligence-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
-    ok('remaining agents registered/planned (not executable)', registered.length === 6, 'registered='+registered.map(a=>a.id).join(','));
+    ok('partnership-outreach-agent implemented (Stage 8)', implemented.some(a=>a.id==='partnership-outreach-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
+    ok('marketing-agent implemented (Stage 8)', implemented.some(a=>a.id==='marketing-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
+    ok('customer-engagement-agent implemented (Stage 9)', implemented.some(a=>a.id==='customer-engagement-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
+    ok('sales-order-management-agent implemented (Stage 9)', implemented.some(a=>a.id==='sales-order-management-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
+    ok('inventory-procurement-agent implemented (Stage 10)', implemented.some(a=>a.id==='inventory-procurement-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
+    ok('document-intelligence-agent implemented (Stage 10)', implemented.some(a=>a.id==='document-intelligence-agent'), 'implemented='+implemented.map(a=>a.id).join(','));
+    ok('no remaining planned agents among the 9', registered.length === 0, 'registered='+registered.map(a=>a.id).join(','));
   });
 
   // summary

@@ -2911,6 +2911,156 @@ function answerQuestion(q){
 })();
 
 // MAP ChiiTech STATE to GROWTH STRATEGY ENGINE INPUT CONTRACT
+/* ============================================================
+   STAGE 11 — AI GROWTH AGENT PLATFORM (server-side integration)
+   - calls /api/platform (authenticated, RLS-scoped, read-only)
+   - renders structured orchestrator results inside Advanced Features
+   - no external actions; drafts/recommendations require human review
+   ============================================================ */
+function selectPlatformMode(mode){
+  const sel = document.getElementById('platform-mode');
+  if(sel) sel.value = mode;
+  setPlatformObjectiveExample();
+  document.getElementById('platform-objective')?.focus();
+  document.getElementById('af-platform')?.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function setPlatformObjectiveExample(){
+  const mode = document.getElementById('platform-mode')?.value || 'general';
+  const examples = {
+    business_discovery:'Analyse this business and explain what kind of business it is, with evidence and data gaps.',
+    business_intelligence:'Analyse my business performance, biggest risks, and what needs attention first.',
+    growth_strategy:'Give me a prioritised growth strategy for the next 90 days based on my real records.',
+    market_research:'Research my local market and competitors and tell me where I can win.',
+    supplier_intelligence:'Find better supplier options for my key products and compare them.',
+    partnership_outreach:'Suggest partnership opportunities and draft outreach messages (do not send).',
+    marketing:'Create a practical marketing strategy and campaign plan for this business.',
+    customer_engagement:'Analyse customer retention and draft follow-up messages (do not send).',
+    sales_analysis:'Analyse my sales pipeline and recommend the next best sales actions.',
+    inventory_procurement:'Review inventory risks and prepare procurement recommendations (do not place orders).',
+    document_intelligence:'I have a supplier quote/document: extract key terms, flag risks, and recommend next steps.',
+    business_analytics:'Give me a cross-functional business analytics summary with recommended actions.',
+    general:'Analyse my business and recommend the safest next actions based on available records.'
+  };
+  const el = document.getElementById('platform-objective');
+  if(el) el.value = examples[mode] || examples.general;
+}
+
+function _platformEsc(v){ return escapeHtml(String(v ?? '')); }
+function _platformList(arr){
+  if(!Array.isArray(arr) || !arr.length) return '<p class="text-muted">None.</p>';
+  return '<ul>' + arr.map(x=>'<li>'+_platformEsc(typeof x==='string'?x:JSON.stringify(x))+'</li>').join('') + '</ul>';
+}
+
+function renderPlatformResult(payload){
+  const box = document.getElementById('platform-result');
+  if(!box) return;
+  if(!payload || payload.error){
+    box.innerHTML = '<div class="section-explainer" style="border-left-color:#e74c3c;"><b>Error:</b> '+_platformEsc(payload?.error || 'Unknown error')+'</div>';
+    return;
+  }
+  const r = payload.result || {};
+  const orch = r.orchestration || r.result || r;
+  const tasks = Array.isArray(orch.taskResults) ? orch.taskResults : (Array.isArray(r.taskResults) ? r.taskResults : []);
+  const findings = [];
+  const drafts = [];
+  const approvals = [];
+  tasks.forEach(t=>{
+    const o = t.output || t.result?.output || {};
+    if(Array.isArray(o.findings)) o.findings.forEach(f=>findings.push({agent:t.agentId||t.agent, text:(f.summary||f.title||f.text||JSON.stringify(f)).toString()}));
+    if(Array.isArray(o.recommendations)) o.recommendations.forEach(rec=>findings.push({agent:t.agentId||t.agent, text:(rec.title||rec.summary||rec.text||JSON.stringify(rec)).toString()}));
+    if(Array.isArray(o.drafts)) o.drafts.forEach(d=>drafts.push({agent:t.agentId||t.agent, kind:d.kind||d.type||'draft', text:(d.subject?d.subject+': ':'')+(d.body||d.text||JSON.stringify(d)).toString().slice(0,280)}));
+    if(Array.isArray(o.approvalRequiredActions)) o.approvalRequiredActions.forEach(a=>approvals.push({agent:t.agentId||t.agent, action:a.action||a.type||'action', reason:a.reason||''}));
+    if(Array.isArray(o.proposedActions)) o.proposedActions.forEach(a=>{ if(a.requiresApproval) approvals.push({agent:t.agentId||t.agent, action:a.type||a.action||'action', reason:a.reason||'Requires approval'}); });
+  });
+  const evidence = [];
+  tasks.forEach(t=>{ const o=t.output||t.result?.output||{}; (o.evidence||[]).forEach(e=>evidence.push(e)); (o.sources||[]).forEach(s=>evidence.push(s)); });
+  const confs = tasks.map(t=>t.output?.confidence ?? t.result?.output?.confidence).filter(v=>typeof v==='number');
+  const avgConf = confs.length ? (confs.reduce((a,b)=>a+b,0)/confs.length) : null;
+
+  const summary = _platformEsc(orch.summary || r.summary || r.message || 'Orchestration completed.');
+  const status = _platformEsc(orch.status || r.status || (payload.ok ? 'completed' : 'unknown'));
+  const mode = _platformEsc(payload.mode || '');
+  const company = _platformEsc(payload.tenant?.companyName || '');
+  const limits = Array.isArray(payload.limitations) ? payload.limitations : [];
+  const dataCoverage = payload.dataCoverage || {};
+  const ps = payload.providerStatus || {};
+  const researchMode = _platformEsc(ps.research?.mode || 'unknown');
+  const inferenceMode = _platformEsc(ps.inference?.mode || 'unknown');
+  const activeMode = _platformEsc(ps.inference?.activeMode || '');
+  const quotaExhausted = !!ps.inference?.quotaExhausted;
+  const researchProviders = Array.isArray(ps.research?.providers) ? ps.research.providers : [];
+  const inferenceModels = Array.isArray(ps.inference?.configuredProviders || ps.inference?.models) ? (ps.inference?.configuredProviders || ps.inference?.models) : [];
+  const permCtx = payload.permissionContext || null;
+  const deniedDatasets = Array.isArray(dataCoverage.denied) ? dataCoverage.denied : (Array.isArray(permCtx?.deniedDatasets) ? permCtx.deniedDatasets : []);
+  const partialBanner = deniedDatasets.length ? `<div class="section-explainer" style="border-left-color:#f39c12; margin-top:10px;"><b>Partial analysis:</b> this is NOT a complete company-wide assessment. Permission-denied datasets were not queried: ${deniedDatasets.map(_platformEsc).join(', ')}. Results are limited to authorised data only.</div>` : '';
+
+  box.innerHTML = `
+    <div class="section-explainer"><b>Workspace:</b> ${company || '—'} &nbsp; <b>Mode:</b> ${mode} &nbsp; <b>Status:</b> ${status} ${avgConf!==null?`&nbsp; <b>Avg confidence:</b> ${(avgConf*100).toFixed(0)}%`:''}</div>
+    <div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Providers:</b> research ${researchMode} ${researchProviders.length?`(${_platformEsc(researchProviders.map(p=>p.id+':'+(p.available?'available':'unavailable')).join(', '))})`:''} · inference ${inferenceMode}${activeMode?` (${activeMode})`:''}${quotaExhausted?' · <span style="color:#b45309;font-weight:700;">quota exhausted</span>':''}${inferenceModels.length?` · ${inferenceModels.length} configured provider${inferenceModels.length>1?'s':''}`:''}</div>
+    ${partialBanner}
+    ${permCtx ? `<div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Permission scope:</b> role ${_platformEsc(permCtx.role||'')} · allowed datasets ${_platformEsc((permCtx.allowedDatasets||[]).join(', ')||'none')} · denied ${_platformEsc((permCtx.deniedDatasets||[]).join(', ')||'none')}</div>` : ''}`
+    <div style="margin-top:10px;"><b>Summary</b><p style="margin-top:6px;">${summary}</p></div>
+    <div style="margin-top:10px;"><b>Task results (${tasks.length})</b>
+      ${tasks.length?`<div style="display:grid; gap:8px; margin-top:8px;">${tasks.map(t=>{
+        const o=t.output||t.result?.output||{};
+        const recs = Array.isArray(o.recommendations)?o.recommendations:[];
+        const fnds = Array.isArray(o.findings)?o.findings:[];
+        const lims = Array.isArray(o.limitations)?o.limitations:[];
+        const dr = Array.isArray(o.drafts)?o.drafts:[];
+        return `<div class="card" style="margin:0;"><div class="card-head"><div class="card-title">${_platformEsc(t.agentId||t.agent||'agent')}</div><div class="card-sub">${_platformEsc(t.status||'completed')} ${typeof (o.confidence) === 'number' ? `• confidence ${(o.confidence*100).toFixed(0)}%` : ''}</div></div>
+          ${fnds.length?`<div><b>Findings</b>${_platformList(fnds.map(x=>x.summary||x.title||x.text||JSON.stringify(x)))}</div>`:''}
+          ${recs.length?`<div><b>Recommendations</b>${_platformList(recs.map(x=>x.title||x.summary||x.text||JSON.stringify(x)))}</div>`:''}
+          ${dr.length?`<div><b>Drafts (not sent)</b>${_platformList(dr.map(x=>`${x.kind||'draft'}: ${(x.subject?x.subject+' — ':'')}${(x.body||x.text||'').toString().slice(0,220)}`))}</div>`:''}
+          ${lims.length?`<div><b>Limitations</b>${_platformList(lims.map(x=>typeof x==='string'?x:(x.message||JSON.stringify(x))))}</div>`:''}
+        </div>`;
+      }).join('')}</div>`:'<p class="text-muted">No task results returned.</p>'}
+    </div>
+    <div style="margin-top:10px;"><b>Approval required before any external action</b>${approvals.length?_platformList(approvals.map(a=>`${a.agent}: ${a.action}${a.reason?` (${a.reason})`:''}`)):'<p class="text-muted">No external-action approvals requested. No messages/orders/payments/inventory changes were executed.</p>'}</div>
+    <div style="margin-top:10px;"><b>Evidence / sources</b>${evidence.length?_platformList(evidence.slice(0,12).map(e=>typeof e==='string'?e:(e.url?`${e.title||e.url} — ${e.url}`:(e.summary||e.id||JSON.stringify(e))))):'<p class="text-muted">No external evidence sources returned. Recommendations are based on available authorised business records and deterministic analysis.</p>'}</div>
+    <div style="margin-top:10px;"><b>Data coverage (RLS-scoped, read-only)</b><p class="text-muted" style="margin-top:6px;">${_platformEsc(Object.entries(dataCoverage).map(([k,v])=>`${k}: ${v}`).join(' | ') || 'No coverage metadata.')}</p></div>
+    <div style="margin-top:10px;"><b>Limitations</b>${_platformList(limits)}</div>
+    <details style="margin-top:10px;"><summary style="cursor:pointer;">Raw response (debug)</summary><pre style="white-space:pre-wrap; font-size:11px; margin-top:8px; max-height:260px; overflow:auto;">${_platformEsc(JSON.stringify(payload,null,2)).slice(0,20000)}</pre></details>
+  `;
+}
+
+async function runPlatformAnalysis(){
+  const status = document.getElementById('platform-status');
+  const btn = document.getElementById('platform-run-btn');
+  const mode = document.getElementById('platform-mode')?.value || 'general';
+  const question = (document.getElementById('platform-objective')?.value || '').trim();
+  if(!question){ toast('Enter an objective or question first.'); return; }
+  const {data:authData,error:authError}=await sb.auth.getSession();
+  const token=authData?.session?.access_token;
+  const userId=authData?.session?.user?.id;
+  if(authError||!token||!userId){ toast('Your session has expired. Please sign in again.'); return; }
+  if(status) status.textContent = 'Running platform orchestration (server-side, read-only)...';
+  if(btn){ btn.disabled=true; btn.textContent='Running...'; }
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),60000);
+  try{
+    const response = await fetch('/api/platform', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body: JSON.stringify({ mode, question, company_id: session?.companyId || null }),
+      signal: ctrl.signal
+    });
+    const data = await response.json().catch(()=>({error:'Invalid JSON response'}));
+    if(!response.ok){
+      renderPlatformResult({error:data.error || 'Platform request failed.', details:data.details});
+      if(status) status.textContent = 'Platform run failed: ' + (data.error || response.status);
+      return;
+    }
+    renderPlatformResult(data);
+    if(status) status.textContent = 'Completed at ' + new Date().toLocaleString() + '. Review recommendations before taking action.';
+  }catch(e){
+    const msg = e?.name==='AbortError' ? 'The platform request timed out. Try a narrower objective.' : (e?.message || String(e));
+    renderPlatformResult({error:msg});
+    if(status) status.textContent = 'Platform run failed: ' + msg;
+  }finally{
+    clearTimeout(timer);
+    if(btn){ btn.disabled=false; btn.textContent='Run analysis'; }
+  }
+}
+
 function renderGrowthStrategy() {
   // Gather business data from ChiiTech state
   const products = state.products || [];

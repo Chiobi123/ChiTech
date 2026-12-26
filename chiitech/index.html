@@ -1295,6 +1295,7 @@
           <button type="button" class="btn" onclick="document.getElementById('af-discovery').scrollIntoView({behavior:'smooth'})">Business Discovery</button>
           <button type="button" class="btn" onclick="document.getElementById('af-bi').scrollIntoView({behavior:'smooth'})">Business Intelligence</button>
           <button type="button" class="btn" onclick="document.getElementById('af-growth-strategy').scrollIntoView({behavior:'smooth'})">Growth Strategy</button>
+          <button type="button" class="btn" onclick="document.getElementById('af-platform').scrollIntoView({behavior:'smooth'})">AI Growth Agent Platform</button>
         </div>
       </div>
 
@@ -1390,6 +1391,103 @@
         </div>
         <div id="gs-monitoring" style="margin-top:16px;"></div>
       </div>
+      </div>
+
+      <!-- ---------- STAGE 11: AI GROWTH AGENT PLATFORM (INTEGRATED) ---------- -->
+      <div id="af-platform" class="af-subsection">
+        <div class="topbar">
+          <div><div class="page-title" style="font-size:20px;">4. AI Growth Agent Platform</div><div class="page-sub">All available specialist capabilities — server-side, permission-aware, read-only</div></div>
+        </div>
+        <div class="section-explainer">
+          <b>What this does:</b> runs the independent Central Orchestrator and specialist agents through ChiiTech's authenticated server-side service. Only authorised, RLS-scoped data is used. Results are recommendations/drafts only — no external actions are executed.
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title">Capabilities (click to select)</div><div class="card-sub">Every capability below uses the real platform API/orchestrator. Status labels are honest.</div></div>
+          <div style="display:grid; gap:12px; margin-top:12px;">
+            <div><b>Business Intelligence &amp; Strategy</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+              <button class="btn" onclick="selectPlatformMode('business_discovery')">Business Discovery <span class="text-muted">(Available)</span></button>
+              <button class="btn" onclick="selectPlatformMode('business_intelligence')">Business Intelligence <span class="text-muted">(Available)</span></button>
+              <button class="btn" onclick="selectPlatformMode('growth_strategy')">Growth Strategy <span class="text-muted">(Available)</span></button>
+              <button class="btn" onclick="selectPlatformMode('business_analytics')">Business Analytics <span class="text-muted">(Available)</span></button>
+            </div></div>
+            <div><b>Market &amp; Business Development</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+              <button class="btn" onclick="selectPlatformMode('market_research')">Market Research <span class="text-muted">(Available; live research needs config)</span></button>
+              <button class="btn" onclick="selectPlatformMode('supplier_intelligence')">Supplier Intelligence <span class="text-muted">(Available)</span></button>
+              <button class="btn" onclick="selectPlatformMode('partnership_outreach')">Partnership Intelligence <span class="text-muted">(Available; drafts only)</span></button>
+              <button class="btn" onclick="selectPlatformMode('sales_analysis')">Lead/Sales Analysis <span class="text-muted">(Available)</span></button>
+            </div></div>
+            <div><b>Marketing, Customers &amp; Sales</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+              <button class="btn" onclick="selectPlatformMode('marketing')">Marketing Intelligence <span class="text-muted">(Available; drafts only)</span></button>
+              <button class="btn" onclick="selectPlatformMode('customer_engagement')">Customer Engagement <span class="text-muted">(Available; drafts only)</span></button>
+              <button class="btn" onclick="selectPlatformMode('sales_analysis')">Sales Pipeline Analysis <span class="text-muted">(Available)</span></button>
+            </div></div>
+            <div><b>Operations &amp; Analytics</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+              <button class="btn" onclick="selectPlatformMode('inventory_procurement')">Inventory &amp; Procurement <span class="text-muted">(Available)</span></button>
+              <button class="btn" onclick="selectPlatformMode('document_intelligence')">Document Intelligence <span class="text-muted">(Available; text/objective input)</span></button>
+              <button class="btn" onclick="selectPlatformMode('general')">General Objective <span class="text-muted">(Available)</span></button>
+            </div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Run selected capability</div>
+            <div class="card-sub">Choose a capability, describe the objective, then review evidence and approval labels</div>
+          </div>
+          <div class="form-row" style="margin-top:12px;">
+            <div class="field">
+              <label>Capability</label>
+              <select id="platform-mode">
+                <option value="general">General business objective</option>
+                <option value="business_discovery">Business understanding</option>
+                <option value="business_intelligence">Business performance / health</option>
+                <option value="growth_strategy">Growth strategy</option>
+                <option value="market_research">Market &amp; competitor research</option>
+                <option value="supplier_intelligence">Supplier intelligence</option>
+                <option value="partnership_outreach">Partnership opportunities &amp; outreach drafts</option>
+                <option value="marketing">Marketing strategy &amp; campaign plan</option>
+                <option value="customer_engagement">Customer engagement &amp; retention</option>
+                <option value="sales_analysis">Sales / lead analysis</option>
+                <option value="inventory_procurement">Inventory &amp; procurement</option>
+                <option value="document_intelligence">Document intelligence (paste details in objective)</option>
+                <option value="business_analytics">Cross-functional business analytics</option>
+              </select>
+            </div>
+            <div class="field" style="flex:2;">
+              <label>Objective / question</label>
+              <input id="platform-objective" type="text" placeholder="e.g. Analyse my business and recommend the safest next growth actions" maxlength="500">
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+            <button class="btn btn-primary" id="platform-run-btn" onclick="runPlatformAnalysis()">Run analysis</button>
+            <button class="btn" onclick="setPlatformObjectiveExample()">Use example</button>
+            <span class="text-muted" style="font-size:12px;">Read-only. Drafts/recommendations require human review before any external action.</span>
+          </div>
+          <div id="platform-status" class="text-muted" style="margin-top:10px;font-size:12px;">No platform run yet.</div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Platform result</div>
+            <div class="card-sub">Structured output, evidence, confidence, limitations and approval requirements</div>
+          </div>
+          <div id="platform-result" style="margin-top:12px;">
+            <p class="text-muted">Run an analysis to see orchestrated agent results here.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-head">
+            <div class="card-title">5. Growth workflows foundation (status)</div>
+            <div class="card-sub">Lead generation, communications and approvals — honest implementation status</div>
+          </div>
+          <div class="grid-2" style="gap:12px; margin-top:10px;">
+            <div class="section-explainer"><b>Lead pipeline (core):</b> domain model implemented (tenant-isolated, scoring, stages, dedupe) — <span style="color:#92400e;font-weight:700;">not yet connected to live research/UI workflow</span>.</div>
+            <div class="section-explainer"><b>Communications approvals (core):</b> draft/approve/reject/cancel model implemented — <span style="color:#92400e;font-weight:700;">no external sending enabled</span>.</div>
+            <div class="section-explainer"><b>Connected accounts:</b> Gmail/Outlook/Facebook/Instagram/WhatsApp — <span style="color:#991b1b;font-weight:700;">not connected</span> (official OAuth/API integration required; no fake connections).</div>
+            <div class="section-explainer"><b>Live provider status:</b> hosted AI/research shown in Platform result above. Real inference requires reviewed free-tier config; no credentials stored in UI.</div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1673,6 +1771,6 @@
 <script defer src="js/discovery.js?v=20261226a"></script>
 <script defer src="js/bi-engine.js?v=20261226a"></script>
 <script defer src="js/growth-strategy-engine.js?v=20261226a"></script>
-<script defer src="js/app.js?v=20261226a"></script>
+<script defer src="js/app.js?v=20261226b"></script>
 </body>
 </html>

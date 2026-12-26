@@ -98,15 +98,15 @@ function detectNeeds(objective, analysis) {
   const text = String(objective || '').toLowerCase();
   const needs = new Set();
   const add = (n) => needs.add(n);
-  if (/sales|revenue|sell|conversion|orders?/.test(text)) add('sales_growth');
-  if (/retain|retention|churn|customer/.test(text)) add('customer_retention');
-  if (/market|competitor|research|demand|opportunit|industry/.test(text)) add('market_research');
-  if (/supplier|vendor|wholesale|distributor|manufacturer|sourcing/.test(text)) add('supplier_intelligence');
-  if (/procure|inventory|stock|reorder/.test(text)) add('inventory_procurement');
-  if (/partner|outreach|collaborat/.test(text)) add('partnership_outreach');
-  if (/\bmarketing\b|campaign|ads|promotion/.test(text)) add('marketing');
-  if (/document|invoice|receipt|report|extract/.test(text)) add('document_intelligence');
-  if (/analy|insight|kpi|performance|profit|margin/.test(text)) add('business_analysis');
+  if (/sales|revenue|sell|conversion|orders?|lead|pipeline|upsell|cross-sell|deal|prospect|close rate/.test(text)) add('sales_growth');
+  if (/retain|retention|churn|customer|loyalty|repeat purchase|enquir|complaint|feedback|support|respond|follow-?up|engagement/.test(text)) add('customer_retention');
+  if (/market|competitor|research|demand|opportunit|industry|benchmark/.test(text)) add('market_research');
+  if (/supplier|vendor|wholesale|sourcing|procure from|manufacturer|distributor|quotation|quote|compare supplier/.test(text)) add('supplier_intelligence');
+  if (/procure|inventory|stock|reorder|restock|shortage|overstock|out of stock|stockout|purchase order|po\b|replenish/.test(text)) add('inventory_procurement');
+  if (/partner|outreach|collaborat|distributor|reseller|affiliate|alliance|strategic partner/.test(text)) add('partnership_outreach');
+  if (/\bmarketing\b|campaign|ads|promotion|promotional|brand|audience|leads?|customer growth|acquisition|content|social media/.test(text)) add('marketing');
+  if (/document|invoice|receipt|report|extract|purchase order|quotation|contract|delivery note|validate document/.test(text)) add('document_intelligence');
+  if (/analy|insight|kpi|performance|profit|margin|strategy|inefficien|profitability|operational/.test(text)) add('business_analysis');
   // from analysis gaps (conservative)
   const problems = (((analysis || {}).businessIntelligence || {}).verified || (analysis || {}).businessIntelligence || {}).problems;
   if (Array.isArray(problems) && problems.some(p => /stock|inventory/i.test(JSON.stringify(p)))) add('inventory_procurement');
@@ -134,17 +134,17 @@ function scoreAgentForNeeds(agent, needs, context) {
     const caps = NEED_TO_CAPABILITIES[need] || [];
     const hasCap = caps.some(c => (agent.capabilities||[]).includes(c));
     let domainMatch = false;
-    if (need === 'market_research' && /market research|market|competitor/.test(hay)) domainMatch = true;
-    if (need === 'supplier_intelligence' && /supplier|sourcing|procurement intelligence/.test(hay)) domainMatch = true;
-    if (need === 'inventory_procurement' && /inventory|procure|stock/.test(hay)) domainMatch = true;
-    if (need === 'sales_growth' && /sales|order/.test(hay)) domainMatch = true;
-    if (need === 'customer_retention' && /customer|engagement|retention/.test(hay)) domainMatch = true;
+    if (need === 'market_research' && /market research|competitor|benchmark/.test(hay)) domainMatch = true;
+    if (need === 'supplier_intelligence' && /supplier intelligence|supplier|sourcing/.test(hay)) domainMatch = true;
+    if (need === 'inventory_procurement' && /inventory|procurement/.test(hay)) domainMatch = true;
+    if (need === 'sales_growth' && /sales|order management|lead|pipeline|deal/.test(hay)) domainMatch = true;
+    if (need === 'customer_retention' && /customer engagement|retention|churn|loyalty/.test(hay)) domainMatch = true;
     if (need === 'marketing' && /marketing/.test(hay)) domainMatch = true;
-    if (need === 'partnership_outreach' && /partner|outreach/.test(hay)) domainMatch = true;
-    if (need === 'document_intelligence' && /document/.test(hay)) domainMatch = true;
-    if (need === 'business_analysis' && /analytics|business analysis/.test(hay)) domainMatch = true;
-    // Require domain relevance: for business_analysis capability alone is enough; for others need domain match + capability.
-    const relevant = need === 'business_analysis' ? (hasCap || domainMatch) : (domainMatch && hasCap);
+    if (need === 'partnership_outreach' && /partnership|outreach/.test(hay)) domainMatch = true;
+    if (need === 'document_intelligence' && /document intelligence|document extraction|document/.test(hay)) domainMatch = true;
+    if (need === 'business_analysis' && /business analytics|analytics|analyzes company|business intelligence/.test(hay)) domainMatch = true;
+    // Require domain relevance + capability for all needs (prevents broad "analyse/performance" objectives from selecting every analysis-capable agent).
+    const relevant = domainMatch && hasCap;
     if (relevant) { score += domainMatch ? 3 : 1; matchedNeeds.push(need); }
   }
   // industry/model compatibility (wildcard supported)
@@ -286,10 +286,18 @@ function approvalRecordValid(approval, { tenantId, taskId }) {
   return { valid:true };
 }
 
-async function maybeCallModelGateway(modelGateway, request, { privacy, tenantId, traceId }) {
+async function maybeCallModelGateway(modelGateway, request, { privacy, tenantId, traceId, actorUserId }) {
   if (!modelGateway || typeof modelGateway.generate !== 'function') return { used:false, ok:false, reason:'model_gateway_unavailable' };
   try {
-    const res = await modelGateway.generate({ ...request, tenantId, privacy });
+    const dataCategories = Array.isArray(request && request.dataCategories) ? request.dataCategories : (request && request.safeModelContext ? ['objective_text_only','aggregate_business_metrics'] : ['objective_text_only']);
+    const safeCtx = request && request.safeModelContext ? `\n\nPermitted aggregate business context (no raw records/PII): ${JSON.stringify(request.safeModelContext).slice(0,4000)}` : '';
+    const res = await modelGateway.generate({
+      ...request,
+      prompt: String(request.prompt || '') + safeCtx,
+      tenantId,
+      privacy,
+      metadata: { ...(request && request.metadata || {}), actorUserId: actorUserId || null, dataCategories, internalDatasetsSent: [] }
+    });
     if (!res || res.ok !== true) return { used:true, ok:false, error: res || { message:'unknown model error' } };
     return { used:true, ok:true, result: res };
   } catch (e) {
@@ -385,7 +393,7 @@ function createCentralOrchestrator(config = {}) {
     let interpretedObjective = request.objective;
     if (request.preferences && request.preferences.useModelForInterpretation === true) {
       pushEvent(trace,'model.interpret.start',{privacy});
-      const mr = await maybeCallModelGateway(modelGateway, { task:'analysis', capability:'analysis', prompt:`Extract business objective and key needs as JSON {"objective":"","needs":[]}. Objective: ${request.objective}`, maxTokens:200, temperature:0 }, { privacy, tenantId, traceId });
+      const mr = await maybeCallModelGateway(modelGateway, { task:'analysis', capability:'analysis', prompt:`Extract business objective and key needs as JSON {"objective":"","needs":[]}. Objective: ${request.objective}`, maxTokens:200, temperature:0, safeModelContext: request.safeModelContext || null, dataCategories: request.safeModelContext ? ['objective_text_only','aggregate_business_metrics'] : ['objective_text_only'] }, { privacy, tenantId, traceId, actorUserId: request.actorUserId || (request.input && request.input.actorUserId) || null });
       modelUsage.used = modelUsage.used || mr.used;
       if (mr.ok) {
         modelUsage.calls++; modelUsage.provider = mr.result.provider; modelUsage.model = mr.result.model; modelUsage.traceIds.push(mr.result.traceId);
