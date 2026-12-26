@@ -197,18 +197,22 @@ function createBusinessResearchEngine(config={}){
     const v = validateResearchRequest(request);
     if(!v.valid) return { ok:false, error:{code:RESEARCH_ERR.INVALID_REQUEST,message:'Invalid research request',details:v.errors} };
     const req = v.value;
+    const page = Math.max(1, Number(request.page || opts.page || 1));
     const available = Array.from(providers.values()).filter(p => typeof p.search==='function' && (typeof p.isAvailable!=='function' || p.isAvailable()));
     const preferred = opts.providerId ? available.filter(p=>p.id===opts.providerId) : available;
-    if(!preferred.length) return { ok:false, error:{code:RESEARCH_ERR.PROVIDER_UNAVAILABLE,message:'No research search provider configured/available',details:{providerId:opts.providerId||null}} };
+    if(!preferred.length) return { ok:false, error:{code:RESEARCH_ERR.PROVIDER_UNAVAILABLE,message:'No research search provider configured/available. Configure a permitted provider (e.g. self-hosted SearXNG baseUrl or another free provider).',details:{providerId:opts.providerId||null,availableProviders:listProviders()}} };
     const provider = preferred[0];
-    log('search.start',{provider:provider.id,query:req.query});
+    log('search.start',{provider:provider.id,query:req.query,page});
     try {
-      const result = await provider.search({ query:req.query, objective:req.objective, maxResults:req.maxSources, geographicScope:req.geographicScope, tenantId:req.tenantId }, { timeoutMs:req.timeoutMs });
+      const result = await provider.search({ query:req.query, objective:req.objective, maxResults:req.maxSources, geographicScope:req.geographicScope, tenantId:req.tenantId, page }, { timeoutMs:req.timeoutMs });
       const items = Array.isArray(result) ? result : (Array.isArray(result && result.results) ? result.results : []);
       const sources = dedupeSources(items.slice(0, req.maxSources).map(item => normalizeSource(item, { sourceType:'search_result', geographicRelevance:req.geographicScope })));
-      return { ok:true, provider: provider.id, query:req.query, sources, limitations: sources.length===0?['No search results returned.']:[] };
+      const meta = (!Array.isArray(result) && result && result.meta) ? result.meta : { provider: provider.id, page, totalReturned: sources.length };
+      return { ok:true, provider: provider.id, query:req.query, page, sources, meta, limitations: sources.length===0?['No search results returned.']:[] };
     } catch(e) {
-      return { ok:false, error:{code:RESEARCH_ERR.FETCH_FAILED,message:String(e&&e.message||e),provider:provider.id} };
+      const msg = String(e&&e.message||e);
+      const code = /blocked|rate|captcha|429|403/i.test(msg) ? RESEARCH_ERR.PROVIDER_UNAVAILABLE : RESEARCH_ERR.FETCH_FAILED;
+      return { ok:false, error:{code, message: msg, provider:provider.id, details:{page,query:req.query}} };
     }
   }
 
@@ -260,7 +264,61 @@ function createBusinessResearchEngine(config={}){
     return { level, score, reasons };
   }
 
-  return { version: RESEARCH_VERSION, RESEARCH_ERR, registerProvider, listProviders, getProvider, validateUrl, validateResearchRequest, normalizeSource, dedupeSources, assessSourceQuality, assessConfidence, buildEvidenceRegister, search, fetchSource, safeFetch, stripHtml, extractTitle };
+  function classifyBusiness(input = {}) {
+    const text = [input.title, input.url, input.snippet, input.extractedContent, input.publisher, ...(input.signals||[])].filter(Boolean).join(' ').toLowerCase();
+    const url = String(input.url||'').toLowerCase();
+    const roles = new Set();
+    const evidence = [];
+    const has = (re) => re.test(text);
+    const add = (role, reason) => { roles.add(role); evidence.push({ role, reason }); };
+
+    if (has(/\b(manufacturer|factory|oem|production facility|we manufacture|our factory|made in our)\b/)) add('manufacturer','manufacturer/factory terms found');
+    if (has(/\b(wholesale|wholesaler|bulk order|moq|minimum order|trade price)\b/)) add('wholesaler','wholesale/bulk/MOQ terms found');
+    if (has(/\b(distributor|distribution|authorized distributor|dealership network)\b/)) add('distributor','distributor terms found');
+    if (has(/\b(retail|shop now|add to cart|buy now|store|online store|retail price|checkout)\b/)) add('retailer','retail/storefront/cart terms found');
+    if (has(/\b(marketplace|multi-vendor|vendors|seller marketplace|buy from sellers)\b/) || /jumia\.|konga\.|amazon\.|ebay\.|alibaba\.|etsy\.|takealot\./.test(url)) add('marketplace','marketplace/multi-vendor platform signal');
+    if (has(/\b(agency|services|consulting|we offer services|book a service)\b/)) add('service_provider','service-offering terms found');
+    if (input.isCompetitorHint || has(/\b(similar brand|competitor|alternative to)\b/)) add('competitor','competitor/comparable signal');
+    if (input.isPartnerHint) add('potential_business_partner','partner objective signal');
+
+    // context hints
+    if ((input.objective||'').toLowerCase().includes('supplier') && (roles.has('manufacturer')||roles.has('wholesaler')||roles.has('distributor'))) add('potential_business_partner','matches supplier objective');
+    if ((input.objective||'').toLowerCase().includes('competitor') && roles.size>0) add('competitor','matches competitor objective');
+
+    const roleList = Array.from(roles);
+    const uncertain = roleList.length === 0;
+    if (uncertain) evidence.push({ role:'unknown', reason:'insufficient evidence to classify role' });
+    // confidence based on evidence
+    const confidence = roleList.length === 0 ? 'low' : (evidence.length >= 2 ? 'medium' : 'low');
+    return {
+      roles: roleList,
+      primaryRole: roleList[0] || 'unknown',
+      uncertain,
+      confidence,
+      evidence,
+      notes: uncertain ? ['Classification uncertain: insufficient public evidence. Manual verification required.'] : ['Roles inferred from public page/search evidence; a business may have multiple roles.']
+    };
+  }
+
+  function buildFinding({ finding, source, extractedEvidence, verificationStatus, confidence, limitations=[] }) {
+    const src = source || {};
+    const vs = ['VERIFIED','PARTIALLY_VERIFIED','UNVERIFIED','UNAVAILABLE'].includes(String(verificationStatus||'').toUpperCase())
+      ? String(verificationStatus).toUpperCase()
+      : (src.verificationStatus === 'fetched' ? 'PARTIALLY_VERIFIED' : src.verificationStatus === 'discovered' ? 'UNVERIFIED' : 'UNAVAILABLE');
+    return {
+      finding: String(finding||'').trim(),
+      sourceTitle: src.title || null,
+      sourceUrl: src.url || null,
+      publisher: src.publisher || null,
+      retrievalDate: src.retrievedAt || null,
+      extractedEvidence: extractedEvidence || (src.relevantExtractedContent ? String(src.relevantExtractedContent).slice(0,300) : null),
+      verificationStatus: vs,
+      confidence: confidence || (vs==='VERIFIED'?'medium':vs==='PARTIALLY_VERIFIED'?'low':'very_low'),
+      limitations: Array.isArray(limitations) ? limitations : [String(limitations)]
+    };
+  }
+
+  return { version: RESEARCH_VERSION, RESEARCH_ERR, registerProvider, listProviders, getProvider, validateUrl, validateResearchRequest, normalizeSource, dedupeSources, assessSourceQuality, assessConfidence, buildEvidenceRegister, search, fetchSource, safeFetch, stripHtml, extractTitle, classifyBusiness, buildFinding };
 }
 
 module.exports = { createBusinessResearchEngine, RESEARCH_ERR, validateUrl, stripHtml, extractTitle, validateResearchRequest };

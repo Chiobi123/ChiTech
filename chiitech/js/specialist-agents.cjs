@@ -91,37 +91,50 @@ const businessAnalyticsAgent = base(
 );
 
 const marketResearchAgent = base('market-research-agent','Market Research Agent','Researches markets, competitors, customers, pricing, and opportunities using configured research providers. Returns evidence-backed structured findings; no fabricated citations.',[CAPABILITY.RESEARCH,CAPABILITY.ANALYSIS],[PERMISSION.READ_ONLY,PERMISSION.DATA_ANALYSIS],'implemented',{
-  version:'1.1.0', stage:7,
+  version:'1.2.0', stage:7,
   requiredInput:['objective'],
-  optionalInput:['industry','businessModel','geographicScope','targetMarket','competitors','researchQuestions','maxSources','privacy'],
-  inputSchema:{ required:['objective'], properties:{ objective:{type:'string'}, industry:{type:'string'}, businessModel:{type:'string'}, geographicScope:{type:'string'}, targetMarket:{type:'string'}, competitors:{type:'array'}, researchQuestions:{type:'array'}, maxSources:{type:'number'}, privacy:{type:'string'} } },
-  outputSchema:{ required:['summary','industryOverview','competitorLandscape','customerIntelligence','pricingIntelligence','opportunities','risks','recommendations','evidenceRegister','limitations','confidence'], properties:{ summary:{type:'string'}, industryOverview:{type:'object'}, competitorLandscape:{type:'array'}, customerIntelligence:{type:'object'}, pricingIntelligence:{type:'object'}, opportunities:{type:'array'}, risks:{type:'array'}, recommendations:{type:'array'}, evidenceRegister:{type:'array'}, limitations:{type:'array'}, confidence:{type:'object'} } },
+  optionalInput:['industry','businessModel','geographicScope','targetMarket','competitors','researchQuestions','maxSources','privacy','page'],
+  inputSchema:{ required:['objective'], properties:{ objective:{type:'string'}, industry:{type:'string'}, businessModel:{type:'string'}, geographicScope:{type:'string'}, targetMarket:{type:'string'}, competitors:{type:'array'}, researchQuestions:{type:'array'}, maxSources:{type:'number'}, privacy:{type:'string'}, page:{type:'number'} } },
+  outputSchema:{ required:['summary','industryOverview','competitorLandscape','customerIntelligence','pricingIntelligence','opportunities','risks','recommendations','evidenceRegister','limitations','confidence'], properties:{ summary:{type:'string'}, industryOverview:{type:'object'}, competitorLandscape:{type:'array'}, customerIntelligence:{type:'object'}, pricingIntelligence:{type:'object'}, opportunities:{type:'array'}, risks:{type:'array'}, recommendations:{type:'array'}, evidenceRegister:{type:'array'}, limitations:{type:'array'}, confidence:{type:'object'}, findings:{type:'array'} } },
   async execute({ input, context, deps, request }) {
     const researchEngine = (deps && deps.researchEngine) || (request && request.researchEngine) || null;
     const objective = String(input.objective||'').trim();
     if (!researchEngine) return { ...noResearchEngineResult(objective), industryOverview:{}, competitorLandscape:[], customerIntelligence:{}, pricingIntelligence:{}, opportunities:[], risks:[], recommendations:[] };
     const maxSources = Math.min(10, Number(input.maxSources||5));
     const scope = input.geographicScope || (context.company && context.company.location) || null;
-    const query = [objective, input.industry, input.businessModel, scope, 'market competitors pricing'].filter(Boolean).join(' ');
-    const searchRes = await researchEngine.search({ objective, query, industry:input.industry, businessModel:input.businessModel, geographicScope:scope, targetMarket:input.targetMarket, maxSources, tenantId: context.tenant.companyId, privacy: input.privacy || 'local_only' }, {});
+    const query = [objective, input.industry, input.businessModel, scope, 'competitor business'].filter(Boolean).join(' ');
+    const searchRes = await researchEngine.search({ objective, query, industry:input.industry, businessModel:input.businessModel, geographicScope:scope, targetMarket:input.targetMarket, maxSources, tenantId: context.tenant.companyId, privacy: input.privacy || 'local_only', page: input.page || 1 }, {});
     if (!searchRes.ok) {
-      return { ok:false, error:searchRes.error.code, summary:`Market research unavailable: ${searchRes.error.code}`, industryOverview:{ status:'unavailable' }, competitorLandscape:[], customerIntelligence:{ status:'unavailable' }, pricingIntelligence:{ status:'unavailable' }, opportunities:[], risks:[{type:'research_unavailable', detail:searchRes.error.message}], recommendations:['Configure a permitted research provider and retry.'], evidenceRegister:[], limitations:[searchRes.error.message,'No live retrieval performed.'], confidence:{level:'none',score:0,reasons:[searchRes.error.code]} };
+      return { ok:false, error:searchRes.error.code, summary:`Market research unavailable: ${searchRes.error.code}`, industryOverview:{ status:'unavailable' }, competitorLandscape:[], customerIntelligence:{ status:'unavailable' }, pricingIntelligence:{ status:'unavailable' }, opportunities:[], risks:[{type:'research_unavailable', detail:searchRes.error.message}], recommendations:['Configure a permitted research provider and retry.'], evidenceRegister:[], findings:[], limitations:[searchRes.error.message,'No live retrieval performed.'], confidence:{level:'none',score:0,reasons:[searchRes.error.code]} };
     }
     const sources = searchRes.sources || [];
-    // Fetch top sources where URL available (bounded)
     const enriched = [];
-    for (const s of sources.slice(0, Math.min(3, maxSources))) {
+    for (const s of sources.slice(0, Math.min(5, maxSources))) {
       if (s.url) {
         const fetched = await researchEngine.fetchSource(s.url, { objective, tenantId: context.tenant.companyId, privacy: input.privacy || 'local_only' });
         enriched.push(fetched.ok ? fetched.source : { ...s, verificationStatus: s.verificationStatus || 'discovered', fetchError: fetched.error ? fetched.error.message : 'fetch failed' });
-      } else {
-        enriched.push(s);
-      }
+      } else { enriched.push(s); }
     }
     const allSources = enriched.length ? enriched : sources;
     const evidenceRegister = evidenceFromSources(allSources);
     const sourceIds = evidenceRegister.map(s=>s.sourceId);
-    const competitorLandscape = allSources.slice(0,5).map(s => ({ name: s.title || s.publisher || 'Unknown source', sourceIds:[s.sourceId], observedOffering: s.relevantExtractedContent ? String(s.relevantExtractedContent).slice(0,220) : null, pricing: 'unknown', location: scope || 'unknown', verificationStatus: s.verificationStatus, notes: 'Competitor/market signal derived only from retrieved source content; verify before business decision.' }));
+    const classify = (s) => (researchEngine.classifyBusiness ? researchEngine.classifyBusiness({ title:s.title, url:s.url, snippet:s.snippet, extractedContent:s.relevantExtractedContent, publisher:s.publisher, objective, isCompetitorHint:true }) : { roles:['unknown'], primaryRole:'unknown', uncertain:true, confidence:'low', evidence:[], notes:['classification unavailable'] });
+    const competitorLandscape = allSources.slice(0,8).map(s => {
+      const cls = classify(s);
+      return {
+        name: s.title || s.publisher || 'Unknown source', url: s.url || null, sourceIds:[s.sourceId],
+        observedOffering: s.relevantExtractedContent ? String(s.relevantExtractedContent).slice(0,280) : (s.snippet ? String(s.snippet).slice(0,280) : null),
+        pricing: 'unknown', location: scope || 'unknown', businessClassification: cls,
+        whyRelevant: `Discovered via live search for "${objective}"${scope?` in/around ${scope}`:''}; public source indicates related products/market. Relevance requires human confirmation.`,
+        verificationStatus: s.verificationStatus === 'fetched' ? 'PARTIALLY_VERIFIED' : 'UNVERIFIED',
+        notes: 'Competitor/market signal derived only from retrieved public source content; verify before business decision.'
+      };
+    });
+    const findings = allSources.slice(0,8).map(s => {
+      const cls = classify(s);
+      const extracted = s.relevantExtractedContent ? String(s.relevantExtractedContent).slice(0,300) : (s.snippet ? String(s.snippet).slice(0,300) : null);
+      return (researchEngine.buildFinding ? researchEngine.buildFinding({ finding: `Public source found: ${s.title || s.url || 'unknown'} (${cls.primaryRole || 'unknown role'}).`, source: s, extractedEvidence: extracted, verificationStatus: s.verificationStatus === 'fetched' ? 'PARTIALLY_VERIFIED' : 'UNVERIFIED', confidence: s.verificationStatus === 'fetched' ? 'low' : 'very_low', limitations: ['Only publicly accessible content used.','Role/pricing/claims require manual verification.'] }) : { finding: s.title || s.url, sourceTitle: s.title||null, sourceUrl: s.url||null, publisher: s.publisher||null, retrievalDate: s.retrievedAt||null, extractedEvidence: extracted, verificationStatus: s.verificationStatus==='fetched'?'PARTIALLY_VERIFIED':'UNVERIFIED', confidence:'low', limitations:['Manual verification required.'] });
+    });
     const opportunities = allSources.length ? [{ name:'Evidence-backed opportunity review', description:'Review retrieved market sources for underserved segments, pricing gaps, and differentiation.', supportingSourceIds: sourceIds, assumptions:['Sources are relevant to target market.'], risks:['Source may be incomplete or not geographically specific.'], confidence: allSources.length >= 2 ? 'medium' : 'low' }] : [];
     const limitations = [
       'Automated research uses only retrieved public sources; no private/paywalled/logged-in content.',
@@ -139,6 +152,7 @@ const marketResearchAgent = base('market-research-agent','Market Research Agent'
       risks: [{ type:'evidence_limit', detail:'Public web evidence may be incomplete, biased, or outdated.', sourceIds }],
       recommendations: ['Manually verify top sources.', 'Collect local pricing with currency/date/product specs.', 'Validate opportunities with real customer data.'],
       evidenceRegister,
+      findings,
       limitations,
       confidence: researchEngine.assessConfidence ? researchEngine.assessConfidence(allSources, { missingCritical: !scope }) : { level: allSources.length ? 'low':'none', score: allSources.length?0.3:0, reasons:['basic'] }
     };
@@ -146,25 +160,25 @@ const marketResearchAgent = base('market-research-agent','Market Research Agent'
 });
 
 const supplierIntelligenceAgent = base('supplier-intelligence-agent','Supplier Intelligence Agent','Discovers and compares suppliers using configured research providers. Returns evidence-backed shortlist; no verification/fraud claims without evidence.',[CAPABILITY.RESEARCH,CAPABILITY.ANALYSIS,CAPABILITY.RECOMMENDATION],[PERMISSION.READ_ONLY,PERMISSION.DATA_ANALYSIS],'implemented',{
-  version:'1.1.0', stage:7,
+  version:'1.2.0', stage:7,
   requiredInput:['objective'],
-  optionalInput:['productRequirements','industry','geographicScope','deliveryLocation','budgetRange','minOrderQuantity','qualityRequirements','maxSources','privacy'],
-  inputSchema:{ required:['objective'], properties:{ objective:{type:'string'}, productRequirements:{type:'string'}, industry:{type:'string'}, geographicScope:{type:'string'}, deliveryLocation:{type:'string'}, budgetRange:{type:'string'}, minOrderQuantity:{type:'string'}, qualityRequirements:{type:'string'}, maxSources:{type:'number'}, privacy:{type:'string'} } },
-  outputSchema:{ required:['summary','supplierDiscoveryResults','supplierComparison','pricingComparison','riskAssessment','rankedShortlist','missingInformation','recommendations','evidenceRegister','limitations','confidence'], properties:{ summary:{type:'string'}, supplierDiscoveryResults:{type:'array'}, supplierComparison:{type:'array'}, pricingComparison:{type:'array'}, riskAssessment:{type:'array'}, rankedShortlist:{type:'array'}, missingInformation:{type:'array'}, recommendations:{type:'array'}, evidenceRegister:{type:'array'}, limitations:{type:'array'}, confidence:{type:'object'} } },
+  optionalInput:['productRequirements','industry','geographicScope','deliveryLocation','budgetRange','minOrderQuantity','qualityRequirements','maxSources','privacy','page'],
+  inputSchema:{ required:['objective'], properties:{ objective:{type:'string'}, productRequirements:{type:'string'}, industry:{type:'string'}, geographicScope:{type:'string'}, deliveryLocation:{type:'string'}, budgetRange:{type:'string'}, minOrderQuantity:{type:'string'}, qualityRequirements:{type:'string'}, maxSources:{type:'number'}, privacy:{type:'string'}, page:{type:'number'} } },
+  outputSchema:{ required:['summary','supplierDiscoveryResults','supplierComparison','pricingComparison','riskAssessment','rankedShortlist','missingInformation','recommendations','evidenceRegister','limitations','confidence'], properties:{ summary:{type:'string'}, supplierDiscoveryResults:{type:'array'}, supplierComparison:{type:'array'}, pricingComparison:{type:'array'}, riskAssessment:{type:'array'}, rankedShortlist:{type:'array'}, missingInformation:{type:'array'}, recommendations:{type:'array'}, evidenceRegister:{type:'array'}, limitations:{type:'array'}, confidence:{type:'object'}, findings:{type:'array'} } },
   async execute({ input, context, deps, request }) {
     const researchEngine = (deps && deps.researchEngine) || (request && request.researchEngine) || null;
     const objective = String(input.objective||'').trim();
     if (!researchEngine) return { ...noResearchEngineResult(objective), supplierDiscoveryResults:[], supplierComparison:[], pricingComparison:[], riskAssessment:[], rankedShortlist:[], missingInformation:['Research engine unavailable'], recommendations:['Configure research provider.'] };
     const maxSources = Math.min(10, Number(input.maxSources||5));
     const scope = input.geographicScope || input.deliveryLocation || null;
-    const query = [objective, input.productRequirements, input.industry, 'supplier wholesaler distributor', scope].filter(Boolean).join(' ');
-    const searchRes = await researchEngine.search({ objective, query, industry:input.industry, geographicScope:scope, maxSources, tenantId: context.tenant.companyId, privacy: input.privacy || 'local_only' }, {});
+    const query = [objective, input.productRequirements, input.industry, 'manufacturer wholesaler distributor supplier', scope].filter(Boolean).join(' ');
+    const searchRes = await researchEngine.search({ objective, query, industry:input.industry, geographicScope:scope, maxSources, tenantId: context.tenant.companyId, privacy: input.privacy || 'local_only', page: input.page || 1 }, {});
     if (!searchRes.ok) {
-      return { ok:false, error:searchRes.error.code, summary:`Supplier research unavailable: ${searchRes.error.code}`, supplierDiscoveryResults:[], supplierComparison:[], pricingComparison:[], riskAssessment:[], rankedShortlist:[], missingInformation:['Research provider unavailable'], recommendations:['Configure a permitted research provider and retry.'], evidenceRegister:[], limitations:[searchRes.error.message,'No live retrieval performed.'], confidence:{level:'none',score:0,reasons:[searchRes.error.code]} };
+      return { ok:false, error:searchRes.error.code, summary:`Supplier research unavailable: ${searchRes.error.code}`, supplierDiscoveryResults:[], supplierComparison:[], pricingComparison:[], riskAssessment:[], rankedShortlist:[], missingInformation:['Research provider unavailable'], recommendations:['Configure a permitted research provider and retry.'], evidenceRegister:[], findings:[], limitations:[searchRes.error.message,'No live retrieval performed.'], confidence:{level:'none',score:0,reasons:[searchRes.error.code]} };
     }
     const sources = searchRes.sources || [];
     const enriched = [];
-    for (const s of sources.slice(0, Math.min(3, maxSources))) {
+    for (const s of sources.slice(0, Math.min(5, maxSources))) {
       if (s.url) {
         const fetched = await researchEngine.fetchSource(s.url, { objective, tenantId: context.tenant.companyId, privacy: input.privacy || 'local_only' });
         enriched.push(fetched.ok ? fetched.source : { ...s, verificationStatus: s.verificationStatus || 'discovered', fetchError: fetched.error ? fetched.error.message : 'fetch failed' });
@@ -172,7 +186,9 @@ const supplierIntelligenceAgent = base('supplier-intelligence-agent','Supplier I
     }
     const allSources = enriched.length ? enriched : sources;
     const evidenceRegister = evidenceFromSources(allSources);
+    const classify = (s) => (researchEngine.classifyBusiness ? researchEngine.classifyBusiness({ title:s.title, url:s.url, snippet:s.snippet, extractedContent:s.relevantExtractedContent, publisher:s.publisher, objective, isPartnerHint:true }) : { roles:['unknown'], primaryRole:'unknown', uncertain:true, confidence:'low', evidence:[], notes:['classification unavailable'] });
     const profiles = allSources.map((s, i) => {
+      const cls = classify(s);
       const missing = [];
       if (!s.url) missing.push('official_website');
       if (!s.publisher) missing.push('publisher_identity');
@@ -180,23 +196,39 @@ const supplierIntelligenceAgent = base('supplier-intelligence-agent','Supplier I
       const riskIndicators = [];
       if (s.verificationStatus !== 'fetched') riskIndicators.push('content_not_fetched');
       if (!s.publishedDate) riskIndicators.push('no_publication_date');
+      if (cls.roles.includes('marketplace')) riskIndicators.push('may_be_marketplace_not_direct_supplier');
+      if (cls.uncertain) riskIndicators.push('business_role_uncertain');
+      const roleScore = (cls.roles.includes('manufacturer')||cls.roles.includes('wholesaler')||cls.roles.includes('distributor')) ? 0.15 : 0;
       return {
         supplierId: `supplier_${i+1}`, name: s.title || s.publisher || `Candidate ${i+1}`, officialWebsite: s.url || null,
-        location: scope || 'unknown', contactChannels: [], productsServices: input.productRequirements || objective, supplierCategory: 'unverified_candidate',
-        evidenceSourceIds: [s.sourceId], suitabilityScore: Math.round(((s.reliability && s.reliability.score) || 0.3) * 100), advantages: ['Public source found'], disadvantages: ['Not independently verified'], missingInformation: missing, riskIndicators, confidence: (s.reliability && s.reliability.score) >= 0.6 ? 'medium' : 'low'
+        location: scope || 'unknown', contactChannels: [], productsServices: input.productRequirements || objective,
+        supplierCategory: cls.primaryRole || 'unverified_candidate',
+        businessClassification: cls,
+        evidenceSourceIds: [s.sourceId],
+        suitabilityScore: Math.round((((s.reliability && s.reliability.score) || 0.3) + roleScore) * 100),
+        advantages: ['Public source found', ...(cls.roles.includes('manufacturer')?['Manufacturer signal from evidence']:[]), ...(cls.roles.includes('wholesaler')?['Wholesaler signal from evidence']:[])],
+        disadvantages: ['Not independently verified', ...(cls.uncertain?['Role uncertain']:[])],
+        missingInformation: missing, riskIndicators,
+        confidence: (s.reliability && s.reliability.score) >= 0.6 ? 'medium' : 'low'
       };
     });
     const rankedShortlist = [...profiles].sort((a,b)=>b.suitabilityScore-a.suitabilityScore).map((p, idx) => ({ rank: idx+1, ...p, recommendedVerificationSteps: ['Verify legal business identity', 'Confirm contact details on official website', 'Request quotation and terms in writing', 'Verify certifications with issuer', 'Start with small test order'] }));
+    const findings = allSources.map(s => {
+      const cls = classify(s);
+      const extracted = s.relevantExtractedContent ? String(s.relevantExtractedContent).slice(0,300) : (s.snippet ? String(s.snippet).slice(0,300) : null);
+      return (researchEngine.buildFinding ? researchEngine.buildFinding({ finding: `Supplier/market candidate found: ${s.title || s.url || 'unknown'} (${cls.primaryRole || 'unknown role'}).`, source: s, extractedEvidence: extracted, verificationStatus: s.verificationStatus === 'fetched' ? 'PARTIALLY_VERIFIED' : 'UNVERIFIED', confidence: s.verificationStatus === 'fetched' ? 'low' : 'very_low', limitations: ['Candidate not verified.','Contact/pricing/certifications require direct confirmation.'] }) : { finding: s.title||s.url, sourceTitle:s.title||null, sourceUrl:s.url||null, publisher:s.publisher||null, retrievalDate:s.retrievedAt||null, extractedEvidence: extracted, verificationStatus:s.verificationStatus==='fetched'?'PARTIALLY_VERIFIED':'UNVERIFIED', confidence:'low', limitations:['Manual verification required.'] });
+    });
     return {
       summary: `Supplier intelligence completed for "${objective}" with ${allSources.length} source(s) retrieved. Candidates are unverified leads, not verified suppliers.`,
       supplierDiscoveryResults: profiles,
-      supplierComparison: profiles.map(p => ({ supplierId:p.supplierId, name:p.name, suitabilityScore:p.suitabilityScore, evidenceCompleteness:p.evidenceSourceIds.length, riskIndicatorCount:p.riskIndicators.length })),
+      supplierComparison: profiles.map(p => ({ supplierId:p.supplierId, name:p.name, role:p.supplierCategory, suitabilityScore:p.suitabilityScore, evidenceCompleteness:p.evidenceSourceIds.length, riskIndicatorCount:p.riskIndicators.length })),
       pricingComparison: [],
       riskAssessment: profiles.map(p => ({ supplierId:p.supplierId, name:p.name, indicators:p.riskIndicators, note:'Indicators are warning signals only, not proof of fraud.' })),
       rankedShortlist,
       missingInformation: ['Independent verification not performed', 'Pricing/MOQ/delivery/payment terms require direct confirmation'],
       recommendations: ['Verify top candidates before contact or purchase.', 'Do not send payments based on search results alone.'],
       evidenceRegister,
+      findings,
       limitations: ['No automatic supplier contact.', 'No supplier marked verified from web presence alone.', allSources.length===0?'No sources retrieved.':'Public sources may be incomplete.'],
       confidence: researchEngine.assessConfidence ? researchEngine.assessConfidence(allSources, { missingCritical: true }) : { level:'low', score:0.3, reasons:['basic'] }
     };
