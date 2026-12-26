@@ -64,11 +64,15 @@ if (forbidden.length) {
 
 let exitCode = 0;
 const stagedFunctions = join(root, 'functions');
+const stagedJs = join(root, 'js');
 try {
   // Stage Pages Functions at the project root (adjacent to dist/) — wrangler
   // only compiles a functions/ directory that is NOT inside the static root.
   await rm(stagedFunctions, { recursive: true, force: true });
   await cp(join(site, 'functions'), stagedFunctions, { recursive: true });
+  // Functions import shared modules via ../../js/*; stage js at root for build resolution.
+  await rm(stagedJs, { recursive: true, force: true });
+  await cp(join(site, 'js'), stagedJs, { recursive: true });
   // Always deploy to the production alias (chiitech.pages.dev). Without an
   // explicit branch, wrangler infers the current git branch and publishes a
   // separate preview deployment/alias, splitting the live site from dev work.
@@ -80,6 +84,7 @@ try {
 } finally {
   await rm(dist, { recursive: true, force: true });
   await rm(stagedFunctions, { recursive: true, force: true });
+  await rm(stagedJs, { recursive: true, force: true });
 }
 if (exitCode) process.exit(exitCode);
 
