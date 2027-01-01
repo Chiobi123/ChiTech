@@ -10,7 +10,7 @@
      TLS handshake on a slow link right when the user presses "Sign in". -->
 <link rel="preconnect" href="https://qmypqghktxlscibgxgxo.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://qmypqghktxlscibgxgxo.supabase.co">
-<link rel="stylesheet" href="css/style.css?v=20261226d">
+<link rel="stylesheet" href="css/style.css?v=20270101a">
 <!-- Charts are drawn locally in js/charts.js using the native Canvas API —
      no CDN or external chart library required, so this works fully offline
      and isn't at the mercy of a blocked network request. -->
@@ -1460,11 +1460,13 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+            <button class="btn" id="platform-readiness-btn" onclick="checkPlatformReadiness()">Check data readiness</button>
             <button class="btn btn-primary" id="platform-run-btn" onclick="runPlatformAnalysis()">Run analysis</button>
             <button class="btn" onclick="setPlatformObjectiveExample()">Use example</button>
             <span class="text-muted" style="font-size:12px;">Read-only. Drafts/recommendations require human review before any external action.</span>
           </div>
           <div id="platform-status" class="text-muted" style="margin-top:10px;font-size:12px;">No platform run yet.</div>
+          <div id="platform-readiness" style="margin-top:10px;"></div>
         </div>
         <div class="card">
           <div class="card-head">
@@ -1762,15 +1764,15 @@
      download in parallel and still run in exactly this order, so the
      globals each file expects (supabase → sb → state → app) are unchanged. -->
 <script defer src="js/vendor/supabase.min.js"></script>
-<script defer src="js/supabase-config.js?v=20261226d"></script>
-<script defer src="js/data.js?v=20261226d"></script>
-<script defer src="js/auth.js?v=20261226d"></script>
-<script defer src="js/imports.js?v=20261226d"></script>
-<script defer src="js/charts.js?v=20261226d"></script>
-<script defer src="js/health-gauge.js?v=20261226d"></script>
-<script defer src="js/discovery.js?v=20261226d"></script>
-<script defer src="js/bi-engine.js?v=20261226d"></script>
-<script defer src="js/growth-strategy-engine.js?v=20261226d"></script>
-<script defer src="js/app.js?v=20261226d"></script>
+<script defer src="js/supabase-config.js?v=20270101a"></script>
+<script defer src="js/data.js?v=20270101a"></script>
+<script defer src="js/auth.js?v=20270101a"></script>
+<script defer src="js/imports.js?v=20270101a"></script>
+<script defer src="js/charts.js?v=20270101a"></script>
+<script defer src="js/health-gauge.js?v=20270101a"></script>
+<script defer src="js/discovery.js?v=20270101a"></script>
+<script defer src="js/bi-engine.js?v=20270101a"></script>
+<script defer src="js/growth-strategy-engine.js?v=20270101a"></script>
+<script defer src="js/app.js?v=20270101a"></script>
 </body>
 </html>

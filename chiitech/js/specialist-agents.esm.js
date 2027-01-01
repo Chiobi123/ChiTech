@@ -48,6 +48,24 @@ function evidenceFromSources(sources=[]) {
 
 function claim(text, sourceIds=[], type='source_reported') { return { text, sourceIds, type, verified: sourceIds.length > 0 }; }
 
+function rec({title,businessProblem,supportingEvidence,whyRelevant,suggestedActions=[],requiredResources=[],expectedOutcome,risksAndUncertainties=[],successMeasure,priority,confidence}){
+  return {
+    title: String(title||'').trim(),
+    businessProblem: String(businessProblem||'').trim(),
+    supportingEvidence: String(supportingEvidence||'').trim(),
+    whyRelevant: String(whyRelevant||'').trim(),
+    suggestedActions: (Array.isArray(suggestedActions)?suggestedActions:[suggestedActions]).map(x=>String(x).trim()).filter(Boolean),
+    requiredResources: (Array.isArray(requiredResources)?requiredResources:[requiredResources]).map(x=>String(x).trim()).filter(Boolean),
+    expectedOutcome: String(expectedOutcome||'Not estimable from current data.').trim(),
+    risksAndUncertainties: (Array.isArray(risksAndUncertainties)?risksAndUncertainties:[risksAndUncertainties]).map(x=>String(x).trim()).filter(Boolean),
+    successMeasure: String(successMeasure||'').trim(),
+    ...(priority?{priority}:{}),
+    ...(typeof confidence==='number'?{confidence}:{})
+  };
+}
+function asFinding(text, evidence, kind='observed_fact'){ return { type:kind, summary:String(text||'').trim(), evidence: evidence||undefined }; }
+
+
 // Executable demo agent (deterministic, no model). Reads context (discovery/bi/growth) only.
 const businessAnalyticsAgent = base(
   'business-analytics-agent',
@@ -211,6 +229,14 @@ const marketResearchAgent = base('market-research-agent','Market Research Agent'
       scope ? `Geographic scope limited to provided context: ${scope}.` : 'Geographic scope not specified; relevance may be limited.',
       allSources.length === 0 ? 'No sources retrieved.' : 'Findings require human verification before decisions.'
     ];
+    const evidenceSummary = allSources.length ? `${allSources.length} public source(s) retrieved (${allSources.filter(s=>s.verificationStatus==='fetched').length} fetched).` : 'No public sources retrieved.';
+    const recommendations = [
+      rec({ title: 'Verify top market sources before acting', businessProblem: `Market decision for "${objective}" is based on limited public evidence.`, supportingEvidence: evidenceSummary, whyRelevant: 'Unverified public sources can be outdated or irrelevant to the target market.', suggestedActions: ['Open the top evidence sources and confirm they match your industry/location.', 'Discard sources that are not direct competitors or relevant market signals.'], requiredResources: ['Staff time (15-30 min)', 'Source links in evidence register'], expectedOutcome: 'A confirmed shortlist of relevant market signals.', risksAndUncertainties: ['Public web evidence may be incomplete or biased.'], successMeasure: 'At least 2 sources verified as relevant with notes recorded.', priority: 'high', confidence: allSources.length ? 0.6 : 0.2 }),
+      rec({ title: 'Collect local pricing evidence (currency/date/product)', businessProblem: 'Pricing intelligence is limited; no prices were invented.', supportingEvidence: `Pricing observations: 0 (no comparable verified prices). Scope: ${scope || 'not specified'}.`, whyRelevant: 'Pricing decisions without local comparable prices risk under/over-pricing.', suggestedActions: ['Collect 3-5 competitor prices with currency, date, product spec, and location.', 'Record them in a simple sheet and re-run analysis.'], requiredResources: ['Market visit/calls', 'Spreadsheet or notes'], expectedOutcome: 'Comparable price range grounded in real local evidence.', risksAndUncertainties: ['Prices vary by spec, location, and date.'], successMeasure: '3+ comparable price points captured with dates and currency.', priority: 'medium', confidence: 0.5 }),
+      rec({ title: 'Validate opportunity with real customer data', businessProblem: 'Customer demand signals are not statistically representative.', supportingEvidence: evidenceSummary + ' No internal customer survey/sales-segment evidence provided.', whyRelevant: 'Prevents investing in an opportunity not supported by actual customers.', suggestedActions: ['Ask 5-10 existing/prospective customers about the need and price sensitivity.', 'Compare responses with sales records after 2-4 weeks.'], requiredResources: ['Customer contact list', 'Simple survey/script'], expectedOutcome: 'Evidence-backed go/no-go decision for the opportunity.', risksAndUncertainties: ['Small sample may not represent the full market.'], successMeasure: 'At least 5 customer responses recorded and linked to a decision.', priority: 'medium', confidence: 0.4 })
+    ];
+    const assumptions = ['Retrieved public sources are relevant to the stated objective and scope.', 'No private/paywalled data was used.'];
+    const unknowns = [scope ? null : 'Geographic scope not specified.', 'Competitor pricing (no verified comparable prices).', 'Actual customer demand/segments (no representative survey data).', 'Market size/share (not calculated; no reliable data provided).'].filter(Boolean);
     return {
       summary: `Market research completed for "${objective}" with ${allSources.length} source(s) retrieved. Evidence is source-attributed; unverified claims are marked.`,
       industryOverview: { objective, industry: input.industry || null, businessModel: input.businessModel || null, geographicScope: scope, sourceIds, status: allSources.length ? 'evidence_collected' : 'no_evidence' },
@@ -219,9 +245,11 @@ const marketResearchAgent = base('market-research-agent','Market Research Agent'
       pricingIntelligence: { status: 'limited', observations: [], note: 'No prices invented. Include currency/location/date/product comparability before using any observed price.', sourceIds: [] },
       opportunities,
       risks: [{ type:'evidence_limit', detail:'Public web evidence may be incomplete, biased, or outdated.', sourceIds }],
-      recommendations: ['Manually verify top sources.', 'Collect local pricing with currency/date/product specs.', 'Validate opportunities with real customer data.'],
+      recommendations,
       evidenceRegister,
       findings,
+      assumptions,
+      unknowns,
       limitations,
       confidence: researchEngine.assessConfidence ? researchEngine.assessConfidence(allSources, { missingCritical: !scope }) : { level: allSources.length ? 'low':'none', score: allSources.length?0.3:0, reasons:['basic'] }
     };
@@ -295,7 +323,12 @@ const supplierIntelligenceAgent = base('supplier-intelligence-agent','Supplier I
       riskAssessment: profiles.map(p => ({ supplierId:p.supplierId, name:p.name, indicators:p.riskIndicators, note:'Indicators are warning signals only, not proof of fraud.' })),
       rankedShortlist,
       missingInformation: ['Independent verification not performed', 'Pricing/MOQ/delivery/payment terms require direct confirmation'],
-      recommendations: ['Verify top candidates before contact or purchase.', 'Do not send payments based on search results alone.'],
+      recommendations: [
+        rec({ title:'Verify top supplier candidates before contact or purchase', businessProblem:`Supplier options for "${objective}" are based on public evidence only.`, supportingEvidence:`${allSources.length} source(s) retrieved; ${rankedShortlist.length} candidate(s) shortlisted.`, whyRelevant:'Prevents fraud, wrong fit, or bad pricing decisions.', suggestedActions:['Verify identity, registration, and official contacts.', 'Request written quotation with currency/date/spec/MOQ/delivery terms.', 'Confirm delivery location and after-sales terms.'], requiredResources:['Phone/email', 'Supplier checklist'], expectedOutcome:'Verified shortlist safe for human outreach.', risksAndUncertainties:['Public listings may be inaccurate or fraudulent.','Prices/availability may have changed.'], successMeasure:'At least 1 supplier verified with a written quotation.', priority:'high', confidence: allSources.length?0.6:0.2 }),
+        rec({ title:'Do not commit payment from search results alone', businessProblem:'Search results do not prove legitimacy, stock, or final price.', supportingEvidence:'No independent verification performed by system.', whyRelevant:'Protects business from procurement/payment risk.', suggestedActions:['Use human approval before any purchase.', 'Start with small test order after verification.'], requiredResources:['Approval owner', 'Procurement policy'], expectedOutcome:'Reduced procurement/payment risk.', risksAndUncertainties:['Supplier may fail delivery or quality checks.'], successMeasure:'Zero unverified supplier payments.', priority:'high', confidence:0.8 })
+      ],
+      assumptions: ['Retrieved sources may represent supplier candidates but are not verified.', 'No prices were invented.'],
+      unknowns: [scope ? null : 'Delivery/geographic scope not specified.', 'Verified pricing, MOQ, lead time, and availability.', 'Supplier legitimacy/registration.'].filter(Boolean),
       evidenceRegister,
       findings,
       limitations: ['No automatic supplier contact.', 'No supplier marked verified from web presence alone.', allSources.length===0?'No sources retrieved.':'Public sources may be incomplete.'],

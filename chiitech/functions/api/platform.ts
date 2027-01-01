@@ -11,6 +11,8 @@ import { createGeminiProvider } from '../../js/model-providers/gemini-provider.j
 import { createInMemoryUsageController } from '../../js/model-usage-controller.js';
 import { resolvePlatformPermissionContext, capabilityAllowed, datasetAllowed, filterRequestedAgents } from './platform-permissions.js';
 import { checkRateLimit } from './rate-limit.js';
+import { assessDataReadiness, buildReadinessSummary } from '../../js/data-readiness.js';
+import { normalizePlatformReport } from '../../js/platform-report-normalizer.js';
 
 interface Env {
   AI?: { run: (model:string,input:Record<string,unknown>)=>Promise<any> };
@@ -350,6 +352,28 @@ export const onRequestPost = async (ctx:Ctx) => {
  ]);
  const data = { sales,expenses,products,customers,orders,debts };
 
+ const readiness = assessDataReadiness({
+  mode,
+  datasets: data,
+  permission: { deniedDatasets: perm.deniedDatasets },
+  hasDocumentInput: mode === 'document_intelligence' && String(question||'').trim().length > 20,
+  hasResearchEvidence: false
+ });
+ const readinessSummary = buildReadinessSummary(readiness);
+
+ if (String(b?.action||'').toLowerCase() === 'readiness') {
+  return json({
+   ok:true, service:'chiitech-platform-integration', stage:'11.5', mode, status:'readiness',
+   tenant:{ companyId:c.id, companyName:c.name }, actor:{ userId:u.id, role:p.role },
+   request:{ question, mode, action:'readiness' },
+   permissionContext:{ role:perm.role, departments:perm.departments, readOnly:true, tenantBound:true, allowedDatasets:perm.allowedDatasets, deniedDatasets:perm.deniedDatasets, allowedCapabilities:perm.allowedCapabilities },
+   dataCoverage:{ sales: sales.available===true, expenses: expenses.available===true, products: products.available===true, customers: customers.available===true, orders: orders.available===true, debts: debts.available===true, denied: perm.deniedDatasets, note:'RLS-scoped, read-only, capped records. Only authorised datasets were queried.' },
+   readiness,
+   readinessSummary,
+   limitations:[ 'Read-only readiness check. No external actions executed.', ...perm.deniedDatasets.map(d=>`Dataset '${d}' was not queried because this account is not authorised for it.`) ]
+  });
+ }
+
  const input = { objective: buildPromptFromMode(mode, question), question, mode, maxSources: Math.min(3, Number(b?.maxSources||2)||2), privacy: 'local_only' };
 
  function buildSafeAggregateModelContext(data:any){
@@ -391,7 +415,7 @@ export const onRequestPost = async (ctx:Ctx) => {
   tenantId: p.company_id,
   actorUserId: u.id,
   objective: input.objective,
-  context: buildContext(c,p,data,input),
+  context: { ...buildContext(c,p,data,input), readiness, readinessSummary },
   requestedAgents,
   safeModelContext,
   constraints: { readOnly:true, noExternalActions:true, maxSteps: 5 },
@@ -408,7 +432,7 @@ export const onRequestPost = async (ctx:Ctx) => {
   statusInfo.inference.quotaExhausted = true;
   statusInfo.inference.activeMode = 'quota_exhausted_deterministic_fallback';
  }
- return json({
+ const responsePayload = normalizePlatformReport({
   ok,
   service: 'chiitech-platform-integration',
   stage: '11.5',
@@ -432,6 +456,8 @@ export const onRequestPost = async (ctx:Ctx) => {
     denied: perm.deniedDatasets,
     note:'RLS-scoped, read-only, capped records. Only authorised datasets were queried.'
   },
+  readiness,
+  readinessSummary,
   providerStatus: statusInfo,
   result,
   limitations: [
@@ -443,9 +469,11 @@ export const onRequestPost = async (ctx:Ctx) => {
    'Only objective text + permission-filtered aggregate metrics (no raw rows/PII/secrets) are sent to model providers when enabled.',
    'Results are decision support and require human review.',
    'Execution history/usage persistence is in-memory/test-only in this stage (no production schema changes).',
-   ...permissionLimitations
+   ...permissionLimitations,
+   ...((readiness?.selectedAnalysis?.missingRequired||[]).length ? [`Missing required data for selected analysis: ${readiness.selectedAnalysis.missingRequired.join(', ')}.`] : [])
   ]
  });
+ return json(responsePayload);
 };
 
 export const onRequest = async (ctx:Ctx) => {

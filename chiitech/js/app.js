@@ -2951,6 +2951,67 @@ function _platformList(arr){
   return '<ul>' + arr.map(x=>'<li>'+_platformEsc(typeof x==='string'?x:JSON.stringify(x))+'</li>').join('') + '</ul>';
 }
 
+function _prBadge(label, tone){
+  const map={good:'#ecfdf5,#065f46,#a7f3d0', warn:'#fffbeb,#92400e,#fcd34d', bad:'#fef2f2,#991b1b,#fecaca', info:'#eff6ff,#1e40af,#bfdbfe', neutral:'#f8fafc,#334155,#e2e8f0'};
+  const c=(map[tone]||map.neutral).split(',');
+  return `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${c[0]};color:${c[1]};border:1px solid ${c[2]};margin-right:6px;">${_platformEsc(label)}</span>`;
+}
+function _prSection(title, body, sub){
+  if(!body) return '';
+  return `<div style="margin-top:14px;"><div style="font-weight:700;font-size:14px;color:#1a2742;">${_platformEsc(title)}</div>${sub?`<div class="text-muted" style="font-size:12px;margin-top:2px;">${_platformEsc(sub)}</div>`:''}<div style="margin-top:6px;">${body}</div></div>`;
+}
+function _prList(items, empty){
+  const arr = (items||[]).filter(Boolean);
+  if(!arr.length) return empty ? `<p class="text-muted">${_platformEsc(empty)}</p>` : '';
+  return '<ul style="margin:6px 0 0 18px;">'+arr.map(x=>`<li style="margin:4px 0;">${typeof x==='string'?_platformEsc(x):x}</li>`).join('')+'</ul>';
+}
+function renderPlatformReadiness(readiness){
+  const box=document.getElementById('platform-readiness');
+  if(!box||!readiness) return;
+  const r=readiness; const score=r.readinessScore??0;
+  const tone=score>=75?'good':score>=45?'warn':'bad';
+  const reqRows=Object.values(r.datasets||{}).filter(d=>d.requiredForThisAnalysis);
+  const rowHtml=reqRows.map(d=>{
+    const st=d.status==='available'?_prBadge('Available','good'):d.status==='insufficient'?_prBadge('Insufficient','warn'):d.status==='denied'?_prBadge('Denied','bad'):_prBadge('Missing','bad');
+    const cov=d.relevantDateCoverage?`${_platformEsc(d.relevantDateCoverage.earliest||'?')} to ${_platformEsc(d.relevantDateCoverage.latest||'?')} (${_platformEsc(String(d.relevantDateCoverage.days??'?'))} days)`:'—';
+    const concerns=(d.dataQualityConcerns||[]).length?_platformEsc(d.dataQualityConcerns[0]):'—';
+    return `<tr><td style="padding:6px 8px;border-bottom:1px solid #eef2f7;">${_platformEsc(d.label)}</td><td style="padding:6px 8px;border-bottom:1px solid #eef2f7;">${st}</td><td style="padding:6px 8px;border-bottom:1px solid #eef2f7;">${d.recordCount==null?'—':_platformEsc(String(d.recordCount))}</td><td style="padding:6px 8px;border-bottom:1px solid #eef2f7;">${_platformEsc(String(d.completeness||'—'))}</td><td style="padding:6px 8px;border-bottom:1px solid #eef2f7;">${cov}</td><td style="padding:6px 8px;border-bottom:1px solid #eef2f7;font-size:12px;color:#64748b;">${concerns}</td></tr>`;
+  }).join('');
+  const missingReq=(r.missingDatasets||[]).filter(d=>d.requiredForThisAnalysis).map(d=>d.label);
+  const deniedReq=(r.deniedDatasets||[]).filter(d=>d.requiredForThisAnalysis).map(d=>d.label);
+  const insuffReq=(r.insufficientDatasets||[]).filter(d=>d.requiredForThisAnalysis).map(d=>d.label);
+  box.innerHTML=`<div class="card" style="margin:0;border-left:4px solid ${tone==='good'?'#10b981':tone==='warn'?'#f59e0b':'#ef4444'};">
+    <div class="card-head"><div class="card-title">Data readiness (before analysis)</div><div class="card-sub">${_platformEsc(r.scoreExplanation||'')}</div></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:8px;"><div style="font-size:28px;font-weight:800;color:#1a2742;">${score}/100</div>${_prBadge(score>=75?'Ready':score>=45?'Partially ready':'Not ready', tone)}<div class="text-muted" style="font-size:12px;">For: ${_platformEsc(r.mode||'selected analysis')}</div></div>
+    <div style="overflow:auto;margin-top:10px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="text-align:left;color:#64748b;"><th style="padding:6px 8px;">Dataset</th><th style="padding:6px 8px;">Status</th><th style="padding:6px 8px;">Records</th><th style="padding:6px 8px;">Completeness</th><th style="padding:6px 8px;">Date coverage</th><th style="padding:6px 8px;">Quality note</th></tr></thead><tbody>${rowHtml||'<tr><td colspan="6" style="padding:8px;color:#64748b;">No dataset assessment.</td></tr>'}</tbody></table></div>
+    ${missingReq.length?`<div style="margin-top:8px;font-size:13px;"><b>Missing required data:</b> ${_platformEsc(missingReq.join(', '))}</div>`:''}
+    ${deniedReq.length?`<div style="margin-top:8px;font-size:13px;"><b>Permission-denied required data:</b> ${_platformEsc(deniedReq.join(', '))}</div>`:''}
+    ${insuffReq.length?`<div style="margin-top:8px;font-size:13px;"><b>Insufficient (needs more records/quality):</b> ${_platformEsc(insuffReq.join(', '))}</div>`:''}
+    <div class="text-muted" style="margin-top:8px;font-size:12px;">Missing data is reported as missing; it is never treated as zero. Readiness measures data coverage only, not business success.</div>
+  </div>`;
+}
+async function checkPlatformReadiness(){
+  const status=document.getElementById('platform-status');
+  const btn=document.getElementById('platform-readiness-btn');
+  const mode=document.getElementById('platform-mode')?.value || 'general';
+  const question=(document.getElementById('platform-objective')?.value||'').trim() || 'Readiness check';
+  const {data:authData,error:authError}=await sb.auth.getSession();
+  const token=authData?.session?.access_token; const userId=authData?.session?.user?.id;
+  if(authError||!token||!userId){ toast('Your session has expired. Please sign in again.'); return; }
+  if(status) status.textContent='Checking data readiness...';
+  if(btn){ btn.disabled=true; btn.textContent='Checking...'; }
+  try{
+    const response=await fetch('/api/platform',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action:'readiness',mode,question,company_id:session?.companyId||null})});
+    const data=await response.json().catch(()=>({error:'Invalid JSON response'}));
+    if(!response.ok){ renderPlatformReadiness(null); if(status) status.textContent='Readiness check failed: '+(data.error||response.status); return; }
+    renderPlatformReadiness(data.readiness);
+    if(status) status.textContent='Readiness checked at '+new Date().toLocaleString()+'. '+(data.readinessSummary||'');
+    return data.readiness;
+  }catch(e){ if(status) status.textContent='Readiness check failed: '+(e?.message||String(e)); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent='Check data readiness'; } }
+}
+
+
 function renderPlatformResult(payload){
   const box = document.getElementById('platform-result');
   if(!box) return;
@@ -2959,25 +3020,34 @@ function renderPlatformResult(payload){
     return;
   }
   const r = payload.result || {};
+  const readiness = payload.readiness;
+  if (readiness) renderPlatformReadiness(readiness);
   const orch = r.orchestration || r.result || r;
   const tasks = Array.isArray(orch.taskResults) ? orch.taskResults : (Array.isArray(r.taskResults) ? r.taskResults : []);
-  const findings = [];
-  const drafts = [];
-  const approvals = [];
+  const findings = []; const recommendations = []; const drafts = []; const approvals = []; const risks = []; const opportunities = []; const strengths = []; const weaknesses = [];
+  const evidence = []; const kpis = [];
+  function pushText(arr, agent, v){ if(v==null) return; const text = typeof v==='string'?v:(v.summary||v.title||v.text||v.description||JSON.stringify(v)); if(String(text).trim()) arr.push({agent,text:String(text),raw:v}); }
   tasks.forEach(t=>{
     const o = t.output || t.result?.output || {};
-    if(Array.isArray(o.findings)) o.findings.forEach(f=>findings.push({agent:t.agentId||t.agent, text:(f.summary||f.title||f.text||JSON.stringify(f)).toString()}));
-    if(Array.isArray(o.recommendations)) o.recommendations.forEach(rec=>findings.push({agent:t.agentId||t.agent, text:(rec.title||rec.summary||rec.text||JSON.stringify(rec)).toString()}));
-    if(Array.isArray(o.drafts)) o.drafts.forEach(d=>drafts.push({agent:t.agentId||t.agent, kind:d.kind||d.type||'draft', text:(d.subject?d.subject+': ':'')+(d.body||d.text||JSON.stringify(d)).toString().slice(0,280)}));
-    if(Array.isArray(o.approvalRequiredActions)) o.approvalRequiredActions.forEach(a=>approvals.push({agent:t.agentId||t.agent, action:a.action||a.type||'action', reason:a.reason||''}));
-    if(Array.isArray(o.proposedActions)) o.proposedActions.forEach(a=>{ if(a.requiresApproval) approvals.push({agent:t.agentId||t.agent, action:a.type||a.action||'action', reason:a.reason||'Requires approval'}); });
+    (o.findings||[]).forEach(f=>pushText(findings,t.agentId||t.agent,f));
+    (o.recommendations||[]).forEach(x=>pushText(recommendations,t.agentId||t.agent,x));
+    (o.opportunities||[]).forEach(x=>pushText(opportunities,t.agentId||t.agent,x));
+    (o.risks||[]).forEach(x=>pushText(risks,t.agentId||t.agent,x));
+    (o.strengths||[]).forEach(x=>pushText(strengths,t.agentId||t.agent,x));
+    (o.weaknesses||[]).forEach(x=>pushText(weaknesses,t.agentId||t.agent,x));
+    (o.drafts||[]).forEach(d=>drafts.push({agent:t.agentId||t.agent, kind:d.kind||d.type||'draft', text:(d.subject?d.subject+': ':'')+(d.body||d.text||JSON.stringify(d)).toString()}));
+    (o.approvalRequiredActions||[]).forEach(a=>approvals.push({agent:t.agentId||t.agent, action:a.action||a.type||'action', reason:a.reason||''}));
+    (o.proposedActions||[]).forEach(a=>{ if(a.requiresApproval) approvals.push({agent:t.agentId||t.agent, action:a.type||a.action||'action', reason:a.reason||'Requires approval'}); });
+    (o.evidence||[]).forEach(e=>evidence.push(e));
+    (o.sources||[]).forEach(s=>evidence.push(s));
+    (o.kpis||[]).forEach(k=>kpis.push({agent:t.agentId||t.agent, ...k}));
+    if (o.metrics && typeof o.metrics==='object' && !Array.isArray(o.metrics)) {
+      Object.entries(o.metrics).slice(0,8).forEach(([k,v])=>{ if(typeof v==='number' || typeof v==='string') kpis.push({agent:t.agentId||t.agent,name:k,value:v}); });
+    }
   });
-  const evidence = [];
-  tasks.forEach(t=>{ const o=t.output||t.result?.output||{}; (o.evidence||[]).forEach(e=>evidence.push(e)); (o.sources||[]).forEach(s=>evidence.push(s)); });
   const confs = tasks.map(t=>t.output?.confidence ?? t.result?.output?.confidence).filter(v=>typeof v==='number');
   const avgConf = confs.length ? (confs.reduce((a,b)=>a+b,0)/confs.length) : null;
-
-  const summary = _platformEsc(orch.summary || r.summary || r.message || 'Orchestration completed.');
+  const summary = _platformEsc(orch.summary || r.summary || r.message || 'Analysis completed.');
   const status = _platformEsc(orch.status || r.status || (payload.ok ? 'completed' : 'unknown'));
   const mode = _platformEsc(payload.mode || '');
   const company = _platformEsc(payload.tenant?.companyName || '');
@@ -2988,40 +3058,55 @@ function renderPlatformResult(payload){
   const inferenceMode = _platformEsc(ps.inference?.mode || 'unknown');
   const activeMode = _platformEsc(ps.inference?.activeMode || '');
   const quotaExhausted = !!ps.inference?.quotaExhausted;
-  const researchProviders = Array.isArray(ps.research?.providers) ? ps.research.providers : [];
-  const inferenceModels = Array.isArray(ps.inference?.configuredProviders || ps.inference?.models) ? (ps.inference?.configuredProviders || ps.inference?.models) : [];
+  const deniedDatasets = Array.isArray(dataCoverage.denied) ? dataCoverage.denied : [];
   const permCtx = payload.permissionContext || null;
-  const deniedDatasets = Array.isArray(dataCoverage.denied) ? dataCoverage.denied : (Array.isArray(permCtx?.deniedDatasets) ? permCtx.deniedDatasets : []);
-  const partialBanner = deniedDatasets.length ? `<div class="section-explainer" style="border-left-color:#f39c12; margin-top:10px;"><b>Partial analysis:</b> this is NOT a complete company-wide assessment. Permission-denied datasets were not queried: ${deniedDatasets.map(_platformEsc).join(', ')}. Results are limited to authorised data only.</div>` : '';
-
+  const health = readiness ? (readiness.readinessScore>=75?'Good data readiness':readiness.readinessScore>=45?'Partial data readiness':'Low data readiness') : 'Unknown';
+  const healthTone = readiness ? (readiness.readinessScore>=75?'good':readiness.readinessScore>=45?'warn':'bad') : 'neutral';
+  const kpiCards = [];
+  if (readiness) {
+    kpiCards.push({label:'Data readiness', value: readiness.readinessScore + '/100', note:'Coverage/quality only'});
+    const avail = (readiness.availableDatasets||[]).length;
+    const miss = (readiness.missingDatasets||[]).length;
+    kpiCards.push({label:'Datasets available', value:String(avail), note: miss?`${miss} missing`:'None missing'});
+  }
+  kpiCards.push({label:'Tasks completed', value:String(tasks.filter(t=>t.status==='completed').length)+'/'+String(tasks.length||0), note: mode});
+  if (avgConf!==null) kpiCards.push({label:'Avg confidence', value:(avgConf*100).toFixed(0)+'%', note:'Model/agent-reported'});
+  kpis.slice(0,6).forEach(k=>{ if(k && k.name) kpiCards.push({label:String(k.name), value:String(k.value), note:k.agent||''}); });
+  const covEntries = Object.entries(dataCoverage).filter(([k])=>!['denied','note'].includes(k));
+  const covHtml = covEntries.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${covEntries.map(([k,v])=>_prBadge(`${k}: ${v===true?'available':v===false?'missing':'denied'}`, v===true?'good':v===false?'warn':'bad')).join('')}</div>` : '';
+  const evidenceList = evidence.slice(0,12).map(e=> typeof e==='string'?e : (e.url?`<a href="${_platformEsc(e.url)}" target="_blank" rel="noopener">${_platformEsc(e.title||e.url)}</a> — ${_platformEsc(e.type||'source')}` : _platformEsc(e.summary||e.id||JSON.stringify(e))));
+  const recList = recommendations.map(x=>_platformEsc(x.text));
+  const findList = findings.map(x=>_platformEsc(x.text));
+  const oppList = opportunities.map(x=>_platformEsc(x.text));
+  const riskList = risks.map(x=>_platformEsc(x.text));
+  const strengthList = strengths.map(x=>_platformEsc(x.text));
+  const weakList = weaknesses.map(x=>_platformEsc(x.text));
+  if (readiness) {
+    (readiness.missingDatasets||[]).filter(d=>d.requiredForThisAnalysis).forEach(d=>weakList.push(`Missing required dataset: ${_platformEsc(d.label)}.`));
+    (readiness.dataQualityWarnings||[]).filter(w=>w.requiredForThisAnalysis).slice(0,4).forEach(w=>riskList.push(`${_platformEsc(w.dataset)}: ${_platformEsc(w.concern)}`));
+  }
+  const actions = recList.length ? recList : findList;
+  const immediate = actions.slice(0,3);
+  const next7 = actions.slice(0,5);
+  const next30 = actions.slice(0,7);
+  const next90 = actions.slice(0,10);
   box.innerHTML = `
-    <div class="section-explainer"><b>Workspace:</b> ${company || '—'} &nbsp; <b>Mode:</b> ${mode} &nbsp; <b>Status:</b> ${status} ${avgConf!==null?`&nbsp; <b>Avg confidence:</b> ${(avgConf*100).toFixed(0)}%`:''}</div>
-    <div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Providers:</b> research ${researchMode} ${researchProviders.length?`(${_platformEsc(researchProviders.map(p=>p.id+':'+(p.available?'available':'unavailable')).join(', '))})`:''} · inference ${inferenceMode}${activeMode?` (${activeMode})`:''}${quotaExhausted?' · <span style="color:#b45309;font-weight:700;">quota exhausted</span>':''}${inferenceModels.length?` · ${inferenceModels.length} configured provider${inferenceModels.length>1?'s':''}`:''}</div>
-    ${partialBanner}
-    ${permCtx ? `<div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Permission scope:</b> role ${_platformEsc(permCtx.role||'')} · allowed datasets ${_platformEsc((permCtx.allowedDatasets||[]).join(', ')||'none')} · denied ${_platformEsc((permCtx.deniedDatasets||[]).join(', ')||'none')}</div>` : ''}
-    <div style="margin-top:10px;"><b>Summary</b><p style="margin-top:6px;">${summary}</p></div>
-    <div style="margin-top:10px;"><b>Task results (${tasks.length})</b>
-      ${tasks.length?`<div style="display:grid; gap:8px; margin-top:8px;">${tasks.map(t=>{
-        const o=t.output||t.result?.output||{};
-        const recs = Array.isArray(o.recommendations)?o.recommendations:[];
-        const fnds = Array.isArray(o.findings)?o.findings:[];
-        const lims = Array.isArray(o.limitations)?o.limitations:[];
-        const dr = Array.isArray(o.drafts)?o.drafts:[];
-        return `<div class="card" style="margin:0;"><div class="card-head"><div class="card-title">${_platformEsc(t.agentId||t.agent||'agent')}</div><div class="card-sub">${_platformEsc(t.status||'completed')} ${typeof (o.confidence) === 'number' ? `• confidence ${(o.confidence*100).toFixed(0)}%` : ''}</div></div>
-          ${fnds.length?`<div><b>Findings</b>${_platformList(fnds.map(x=>x.summary||x.title||x.text||JSON.stringify(x)))}</div>`:''}
-          ${recs.length?`<div><b>Recommendations</b>${_platformList(recs.map(x=>x.title||x.summary||x.text||JSON.stringify(x)))}</div>`:''}
-          ${dr.length?`<div><b>Drafts (not sent)</b>${_platformList(dr.map(x=>`${x.kind||'draft'}: ${(x.subject?x.subject+' — ':'')}${(x.body||x.text||'').toString().slice(0,220)}`))}</div>`:''}
-          ${lims.length?`<div><b>Limitations</b>${_platformList(lims.map(x=>typeof x==='string'?x:(x.message||JSON.stringify(x))))}</div>`:''}
-        </div>`;
-      }).join('')}</div>`:'<p class="text-muted">No task results returned.</p>'}
-    </div>
-    <div style="margin-top:10px;"><b>Approval required before any external action</b>${approvals.length?_platformList(approvals.map(a=>`${a.agent}: ${a.action}${a.reason?` (${a.reason})`:''}`)):'<p class="text-muted">No external-action approvals requested. No messages/orders/payments/inventory changes were executed.</p>'}</div>
-    <div style="margin-top:10px;"><b>Evidence / sources</b>${evidence.length?_platformList(evidence.slice(0,12).map(e=>typeof e==='string'?e:(e.url?`${e.title||e.url} — ${e.url}`:(e.summary||e.id||JSON.stringify(e))))):'<p class="text-muted">No external evidence sources returned. Recommendations are based on available authorised business records and deterministic analysis.</p>'}</div>
-    <div style="margin-top:10px;"><b>Data coverage (RLS-scoped, read-only)</b><p class="text-muted" style="margin-top:6px;">${_platformEsc(Object.entries(dataCoverage).map(([k,v])=>`${k}: ${v}`).join(' | ') || 'No coverage metadata.')}</p></div>
-    <div style="margin-top:10px;"><b>Limitations</b>${_platformList(limits)}</div>
-    <details style="margin-top:10px;"><summary style="cursor:pointer;">Raw response (debug)</summary><pre style="white-space:pre-wrap; font-size:11px; margin-top:8px; max-height:260px; overflow:auto;">${_platformEsc(JSON.stringify(payload,null,2)).slice(0,20000)}</pre></details>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${_prBadge('Read-only','info')} ${_prBadge(status, payload.ok?'good':'warn')} ${_prBadge(health, healthTone)} <span class="text-muted" style="font-size:12px;">Workspace: ${company||'—'} · Mode: ${mode}</span></div>
+    ${_prSection('1. Executive Summary', `<p style="margin:0;">${summary}</p><p class="text-muted" style="margin:6px 0 0;font-size:12px;">${_platformEsc(readiness?.readinessSummary||'')}</p>`, 'What the system found, based on available authorised data.')}
+    ${_prSection('2. Overall Business Health / Data Readiness', `<div style="display:flex;gap:10px;flex-wrap:wrap;">${kpiCards.slice(0,4).map(k=>`<div style="min-width:140px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fafbfc;"><div class="text-muted" style="font-size:11px;">${_platformEsc(k.label)}</div><div style="font-size:20px;font-weight:800;color:#1a2742;">${_platformEsc(k.value)}</div><div class="text-muted" style="font-size:11px;">${_platformEsc(k.note||'')}</div></div>`).join('')}</div><div class="text-muted" style="margin-top:8px;font-size:12px;">Health here reflects <b>data readiness/confidence</b> for this analysis, not guaranteed business success.</div>`, 'A transparent view of what can be assessed right now.')}
+    ${_prSection('3. Key Performance Indicators', kpiCards.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;">${kpiCards.map(k=>`<div style="min-width:140px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;"><div class="text-muted" style="font-size:11px;">${_platformEsc(k.label)}</div><div style="font-size:18px;font-weight:700;color:#1a2742;">${_platformEsc(k.value)}</div><div class="text-muted" style="font-size:11px;">${_platformEsc(k.note||'')}</div></div>`).join('')}</div>`:'', 'Only metrics supported by available data are shown.')}
+    ${findList.length ? _prSection('4. Major Findings', _prList(findList), 'Observed/calculated findings from authorised records.') : ''}
+    ${strengthList.length ? _prSection('5. Strengths', _prList(strengthList)) : ''}
+    ${(weakList.length || riskList.length) ? _prSection('6. Weaknesses and Risks', _prList([...weakList, ...riskList])) : ''}
+    ${oppList.length ? _prSection('7. Growth Opportunities', _prList(oppList)) : ''}
+    ${_prSection('8. Recommended Actions', recList.length ? _prList(recList) : '<p class="text-muted">No specific recommendation was returned. Add more business records or run a more specific objective.</p>', 'Recommendations require human review before action.')}
+    ${(immediate.length||next30.length) ? _prSection('9. Priority and Implementation Timeline', `${immediate.length?`<div><b>Immediate</b>${_prList(immediate)}</div>`:''}${next7.length?`<div style="margin-top:8px;"><b>Next 7 days</b>${_prList(next7)}</div>`:''}${next30.length?`<div style="margin-top:8px;"><b>Next 30 days</b>${_prList(next30)}</div>`:''}${next90.length?`<div style="margin-top:8px;"><b>Next 90 days</b>${_prList(next90)}</div>`:''}`,'Sequencing based on available evidence; validate before committing resources.') : ''}
+    ${_prSection('10. Supporting Evidence', `${evidenceList.length ? _prList(evidenceList) : '<p class="text-muted">No external evidence sources returned. Recommendations are based on available authorised business records and deterministic analysis.</p>'}${drafts.length?`<div style="margin-top:8px;"><b>Drafts (not sent)</b>${_prList(drafts.slice(0,6).map(d=>`${_platformEsc(d.agent)} — ${_platformEsc(d.kind)}: ${_platformEsc(d.text.slice(0,220))}`))}</div>`:''}<div style="margin-top:8px;"><b>Approval required before any external action</b>${approvals.length?_prList(approvals.map(a=>`${_platformEsc(a.agent)}: ${_platformEsc(a.action)}${a.reason?` (${_platformEsc(a.reason)})`:''}`)):'<p class="text-muted">No external-action approvals requested. No messages/orders/payments/inventory changes were executed.</p>'}</div>`,'Evidence, drafts, and approval boundaries.')}
+    ${_prSection('11. Data Coverage and Limitations', `${covHtml}${deniedDatasets.length?`<div style="margin-top:8px;">${_prBadge('Partial analysis','warn')} <span class="text-muted" style="font-size:12px;">Permission-denied datasets not queried: ${_platformEsc(deniedDatasets.join(', '))}</span></div>`:''}${permCtx?`<div class="text-muted" style="margin-top:8px;font-size:12px;"><b>Permission scope:</b> role ${_platformEsc(permCtx.role||'')} · allowed ${_platformEsc((permCtx.allowedDatasets||[]).join(', ')||'none')} · denied ${_platformEsc((permCtx.deniedDatasets||[]).join(', ')||'none')}</div>`:''}<div style="margin-top:8px;font-size:12px;color:#475569;"><b>Providers:</b> research ${researchMode} · inference ${inferenceMode}${activeMode?` (${activeMode})`:''}${quotaExhausted?' · quota exhausted (fallback used)':''}</div>${_prList(limits)}`,'Facts are limited to authorised records; missing data is not treated as zero.')}
+    <details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;color:#64748b;">Raw response (debug)</summary><pre style="white-space:pre-wrap; font-size:11px; margin-top:8px; max-height:260px; overflow:auto;">${_platformEsc(JSON.stringify(payload,null,2)).slice(0,20000)}</pre></details>
   `;
 }
+
 
 async function runPlatformAnalysis(){
   const status = document.getElementById('platform-status');
